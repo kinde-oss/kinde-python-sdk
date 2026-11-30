@@ -1170,7 +1170,7 @@ class TestReviewEdgeCases:
 
     @pytest.mark.parametrize("target", ["challenge", "probe", "authorization server"])
     async def test_discovery_does_not_follow_redirects(self, fake, target):
-        reached = []
+        redirected, reached = [], []
 
         def handler(request):
             if request.url.host == "internal.example.net":
@@ -1186,6 +1186,7 @@ class TestReviewEdgeCases:
             else:
                 redirect = "oauth-authorization-server" in path
             if redirect:
+                redirected.append(str(request.url))
                 return httpx.Response(307, headers={"location": "https://internal.example.net/"})
             return fake.handle(request)
 
@@ -1198,7 +1199,89 @@ class TestReviewEdgeCases:
             )
         with contextlib.suppress(DiscoveryError):
             await client.discover(challenge)
-        assert reached == []
+        assert redirected and reached == []
+
+    @pytest.mark.parametrize(
+        "document",
+        [
+            {"resource": "https://api.example.com:bad/mcp", "authorization_servers": [ISSUER]},
+            {"resource": "https://api.example.com:99999/mcp", "authorization_servers": [ISSUER]},
+            {"resource": "https://[bad/mcp", "authorization_servers": [ISSUER]},
+            {"resource": RESOURCE_URL},
+            {"resource": RESOURCE_URL, "authorization_servers": []},
+            {"resource": RESOURCE_URL, "authorization_servers": [1]},
+        ],
+    )
+    async def test_unusable_challenge_document_falls_back_to_well_known(self, fake, document):
+        def handler(request):
+            if request.url.host == "metadata.example.com":
+                return httpx.Response(200, json=document)
+            return fake.handle(request)
+
+        challenge = httpx.Response(
+            401, headers={"WWW-Authenticate": 'Bearer resource_metadata="https://metadata.example.com/prm"'}
+        )
+        assert (await client_with_handler(handler, fake=fake).discover(challenge))["issuer"] == ISSUER
+
+    @pytest.mark.parametrize(
+        "url",
+        ["https://[bad", "https://m.example.com:bad/p", "https://m.example.com:99999/p", "http://m.example.com/p"],
+    )
+    async def test_unusable_challenge_url_falls_back_to_well_known(self, fake, url):
+        challenge = httpx.Response(401, headers={"WWW-Authenticate": f'Bearer resource_metadata="{url}"'})
+        client = make_client(fake, client_metadata_url=CIMD_URL)
+        assert (await client.discover(challenge))["issuer"] == ISSUER
+
+    @pytest.mark.parametrize("url", ["https://[bad", "https://as.example.com:bad/x", "https://\x00.example.com/x"])
+    @pytest.mark.parametrize("name", ["issuer", "authorization_endpoint", "token_endpoint", "revocation_endpoint"])
+    async def test_malformed_metadata_url_is_a_discovery_error(self, fake, name, url):
+        def handler(request):
+            if name == "issuer" and "oauth-protected-resource" in request.url.path:
+                return httpx.Response(200, json={"resource": RESOURCE_URL, "authorization_servers": [url]})
+            return fake.handle(request)
+
+        if name != "issuer":
+            fake.as_metadata[name] = url
+        with pytest.raises(DiscoveryError, match="malformed"):
+            await client_with_handler(handler, fake=fake).discover()
+
+    @pytest.mark.parametrize("url", ["https://[bad", "https://api.example.com:bad/mcp"])
+    def test_malformed_resource_url_is_a_config_error(self, url):
+        with pytest.raises(AgentConfigError, match="malformed"):
+            KindeAgentClient(url)
+
+    async def test_authorization_keeps_the_resource_from_its_own_discovery(self, fake):
+        client = make_client(fake, client_metadata_url=CIMD_URL)
+        await client.discover()
+        pick_identity = client._client_identity
+
+        async def rediscovered_meanwhile(redirect_uri):
+            client._prm = {**client._prm, "resource": "https://api.example.com"}
+            return await pick_identity(redirect_uri)
+
+        client._client_identity = rediscovered_meanwhile
+        pending = await client.begin_authorization()
+        assert pending.resource == query_of(pending.authorization_url)["resource"] == RESOURCE_URL
+
+    async def test_refresh_asks_for_the_granted_resource(self, fake):
+        client = make_client(fake, client_metadata_url=CIMD_URL)
+        await client.connect()
+        # Rediscovery since found a document naming the parent resource
+        client._prm = {**client._prm, "resource": "https://api.example.com"}
+        await client.refresh()
+        await client.refresh()  # the refreshed tokens remember it too
+        refreshes = [r for r in fake.requests if is_grant(r, "refresh_token")]
+        assert [form_of(r)["resource"] for r in refreshes] == [RESOURCE_URL] * 2
+
+    async def test_refresh_of_tokens_saved_without_a_resource(self, fake):
+        storage = InMemoryAgentStorage()
+        client = make_client(fake, client_metadata_url=CIMD_URL, storage=storage)
+        await client.connect()
+        tokens = await storage.get_tokens(client._token_key)
+        del tokens["resource"]
+        await storage.set_tokens(client._token_key, tokens)
+        assert await client.refresh()
+        assert form_of([r for r in fake.requests if is_grant(r, "refresh_token")][-1])["resource"] == RESOURCE_URL
 
     @pytest.mark.parametrize("endpoint", ["token", "revoke", "register"])
     async def test_credentials_are_not_resent_to_a_redirect(self, fake, endpoint):
@@ -1434,15 +1517,21 @@ async def test_cancelled_file_write_finishes_before_the_next_one_starts(tmp_path
 
     storage._file_lock = slow_first_lock
     write = asyncio.ensure_future(storage.set_tokens("k", {"access_token": "late"}))
-    while not started.is_set():
-        await asyncio.sleep(0.01)
-    for _ in range(cancels):
-        write.cancel()
-        await asyncio.sleep(0.01)
-    delete = asyncio.ensure_future(storage.delete_tokens("k"))
-    await asyncio.sleep(0.05)
-    assert not write.done() and not delete.done()
-    proceed.set()
+    try:
+        deadline = time.monotonic() + 5
+        while not started.is_set() and not write.done() and time.monotonic() < deadline:
+            await asyncio.sleep(0.01)
+        if write.done():
+            write.result()  # shows why it failed early
+        assert started.is_set()
+        for _ in range(cancels):
+            write.cancel()
+            await asyncio.sleep(0.01)
+        delete = asyncio.ensure_future(storage.delete_tokens("k"))
+        await asyncio.sleep(0.05)
+        assert not write.done() and not delete.done()
+    finally:
+        proceed.set()  # never leave the worker waiting
     with pytest.raises(asyncio.CancelledError):
         await write
     await delete

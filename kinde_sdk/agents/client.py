@@ -67,8 +67,13 @@ def _origin(url: str) -> Tuple[str, str, Optional[int]]:
 
 
 def _require_secure(url: str, what: str) -> None:
-    """Raise :class:`DiscoveryError` unless ``url`` is https, or http on a loopback host."""
-    parts = urlsplit(url)
+    """Raise :class:`DiscoveryError` unless ``url`` is well formed and https, or http on a loopback host."""
+    try:
+        parts = urlsplit(url)
+        parts.port  # only checked when read
+        httpx.URL(url)  # refuses some URLs urlsplit accepts
+    except (ValueError, httpx.InvalidURL) as exc:
+        raise DiscoveryError(f"Refusing a malformed {what}: {url!r}") from exc
     if parts.scheme == "https" and parts.hostname:
         return
     if parts.scheme == "http" and is_loopback_host(parts.hostname):
@@ -413,10 +418,7 @@ class KindeAgentClient:
             return self._as_metadata
 
         prm = await self._fetch_protected_resource_metadata(challenge_response)
-        servers = prm.get("authorization_servers")
-        if not isinstance(servers, list) or not servers or not isinstance(servers[0], str):
-            raise DiscoveryError("The protected resource metadata lists no authorization server")
-        issuer = servers[0]
+        issuer = prm["authorization_servers"][0]
         _require_secure(issuer, "authorization server")
         await self._refuse_internal_from_public(issuer, "authorization server")
 
@@ -467,11 +469,11 @@ class KindeAgentClient:
                 continue
             if document is None:
                 continue
-            resource = document.get("resource")
-            if isinstance(resource, str) and resource_covers(resource, self.resource_url):
+            # Nor should a document that can't be used
+            problem = self._metadata_problem(document)
+            if problem is None:
                 return document
-            # Nor should a document for another resource
-            failures.append(f"The protected resource metadata is for a different resource: {resource!r}")
+            failures.append(problem)
         if challenge_response is None:
             # No well-known document: ask the resource itself for a challenge
             try:
@@ -490,15 +492,28 @@ class KindeAgentClient:
         details = f" ({'; '.join(failures)})" if failures else ""
         raise DiscoveryError(f"No protected resource metadata found for {self.resource_url}{details}")
 
+    def _metadata_problem(self, document: Dict[str, Any]) -> Optional[str]:
+        """Why a protected resource metadata document can't be used for this resource, or ``None`` if it can."""
+        resource = document.get("resource")
+        try:
+            covered = isinstance(resource, str) and resource_covers(resource, self.resource_url)
+        except ValueError:
+            covered = False  # a malformed URL
+        if not covered:
+            return f"The protected resource metadata is for a different resource: {resource!r}"
+        servers = document.get("authorization_servers")
+        if not isinstance(servers, list) or not servers or not isinstance(servers[0], str):
+            return "The protected resource metadata lists no authorization server"
+        return None
+
     async def _may_fetch(self, metadata_url: str) -> bool:
         """Whether a ``resource_metadata`` URL from a challenge is safe to fetch."""
         # A public resource must not point the agent at a service on this machine or its network
         try:
+            _require_secure(metadata_url, "resource_metadata URL")
             await self._refuse_internal_from_public(metadata_url, "resource_metadata URL")
-        except DiscoveryError:
-            logger.warning(
-                "Ignoring an internal-network resource_metadata URL from a public resource: %s", metadata_url
-            )
+        except DiscoveryError as exc:
+            logger.warning("Ignoring the resource_metadata URL in the challenge: %s", exc)
             return False
         return True
 
@@ -713,13 +728,14 @@ class KindeAgentClient:
     ) -> PendingAuthorization:
         """Start a sign-in: returns the URL to send the user to and the state to keep until the callback."""
         metadata = await self.discover()
+        # RFC 8707, which MCP requires; Kinde ignores it and sets the audience from the path.
+        # Read before any other await, so it comes from the same discovery as ``metadata``.
+        resource = self._resource_indicator
         redirect_uri = redirect_uri or self.redirect_uri
         identity = await self._client_identity(redirect_uri)
         verifier, challenge = _pkce_pair()
         state = secrets.token_urlsafe(32)
         scope = self._effective_scope(scopes)
-        # RFC 8707, which MCP requires; Kinde ignores it and sets the audience from the path
-        resource = self._resource_indicator
         params = {
             "response_type": "code",
             "client_id": identity["client_id"],
@@ -778,13 +794,14 @@ class KindeAgentClient:
         identity = await self._identity_for(pending.client_id, pending.registration_key)
         if identity is None:
             raise AuthorizationError("The client registration for this attempt is gone; start again")
+        # What the code was issued for, even if discovery has found another document since
+        resource = pending.resource or self._resource_indicator
         data = {
             "grant_type": "authorization_code",
             "code": code,
             "redirect_uri": pending.redirect_uri,
             "code_verifier": pending.code_verifier,
-            # What the code was issued for, even if discovery has found another document since
-            "resource": pending.resource or self._resource_indicator,
+            "resource": resource,
         }
         headers = {"Accept": "application/json"}
         self._apply_client_auth(identity, data, headers)
@@ -797,7 +814,13 @@ class KindeAgentClient:
                 f"The code exchange failed: {error or response.status_code}", error=error, error_description=description
             )
         tokens = self._tokens_from_response(
-            response, identity, pending.redirect_uri, metadata["issuer"], previous=None, requested_scope=pending.scope
+            response,
+            identity,
+            pending.redirect_uri,
+            metadata["issuer"],
+            resource,
+            previous=None,
+            requested_scope=pending.scope,
         )
         if self.issuer != metadata["issuer"]:
             # Discovery found another issuer while the code was being exchanged; don't file these under it
@@ -849,12 +872,13 @@ class KindeAgentClient:
         identity: Dict[str, Any],
         redirect_uri: Optional[str],
         issuer: str,
+        resource: str,
         previous: Optional[Dict[str, Any]],
         requested_scope: Optional[str] = None,
     ) -> Dict[str, Any]:
         """Build the token record from a token response, keeping the previous refresh token when none is returned.
 
-        ``issuer`` is the one the token request went to.
+        ``issuer`` is the one the token request went to, and ``resource`` the one it asked for.
         """
         try:
             body = response.json()
@@ -876,6 +900,8 @@ class KindeAgentClient:
             "scope": body.get("scope") or requested_scope or (previous or {}).get("scope"),
             "issuer": issuer,
             "resource_url": self.resource_url,
+            # Sent on refresh, so it asks for what was granted
+            "resource": resource,
             "client_id": identity["client_id"],
             "registration_key": identity.get("registration_key"),
             "redirect_uri": redirect_uri,
@@ -918,17 +944,19 @@ class KindeAgentClient:
             if identity is None:
                 # The registration behind these tokens is gone; keep any newer pair another process saved
                 return await self._drop_tokens_unless_replaced(tokens["refresh_token"])
+            # What was granted at sign-in, even if discovery has found another document since
+            resource = tokens.get("resource") or self._resource_indicator
             data = {
                 "grant_type": "refresh_token",
                 "refresh_token": tokens["refresh_token"],
-                "resource": self._resource_indicator,
+                "resource": resource,
             }
             headers = {"Accept": "application/json"}
             self._apply_client_auth(identity, data, headers)
             response = await self._post_token(metadata["token_endpoint"], data, headers)
             if response.status_code == 200:
                 refreshed = self._tokens_from_response(
-                    response, identity, tokens.get("redirect_uri"), metadata["issuer"], previous=tokens
+                    response, identity, tokens.get("redirect_uri"), metadata["issuer"], resource, previous=tokens
                 )
                 if self.issuer != metadata["issuer"]:
                     # Another issuer was discovered meanwhile; its tokens, if any, are the current ones
@@ -1061,8 +1089,8 @@ class KindeAgentClient:
         origin, or an absolute URL on that origin. A body that can only be read
         once (a generator as ``content`` or ``data``, or ``files``) is never resent: on a
         ``401`` the tokens are refreshed if possible and the response is returned, so send
-        the request again with a fresh body. Tokens that can't be refreshed are dropped, so
-        that next call signs in.
+        the request again with a fresh body. An access token with no refresh token is dropped,
+        so that next call signs in. A refresh that fails for now, such as a timeout, keeps the tokens.
         """
         target = self._resolve(url)
         headers = dict(kwargs.pop("headers", None) or {})

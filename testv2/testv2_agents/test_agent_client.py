@@ -1210,6 +1210,9 @@ class TestReviewEdgeCases:
             {"resource": RESOURCE_URL},
             {"resource": RESOURCE_URL, "authorization_servers": []},
             {"resource": RESOURCE_URL, "authorization_servers": [1]},
+            {"resource": RESOURCE_URL, "authorization_servers": ["https://as.example.com:bad/x"]},
+            {"resource": RESOURCE_URL, "authorization_servers": ["https://[bad"]},
+            {"resource": RESOURCE_URL, "authorization_servers": ["http://as.example.com/x"]},
         ],
     )
     async def test_unusable_challenge_document_falls_back_to_well_known(self, fake, document):
@@ -1222,6 +1225,24 @@ class TestReviewEdgeCases:
             401, headers={"WWW-Authenticate": 'Bearer resource_metadata="https://metadata.example.com/prm"'}
         )
         assert (await client_with_handler(handler, fake=fake).discover(challenge))["issuer"] == ISSUER
+
+    async def test_internal_authorization_server_stops_discovery(self, fake):
+        tried = []
+
+        def handler(request):
+            tried.append(request.url.host)
+            if request.url.host == "metadata.example.com":
+                document = {"resource": RESOURCE_URL, "authorization_servers": ["https://10.0.0.5/oauth2"]}
+                return httpx.Response(200, json=document)
+            return fake.handle(request)
+
+        challenge = httpx.Response(
+            401, headers={"WWW-Authenticate": 'Bearer resource_metadata="https://metadata.example.com/prm"'}
+        )
+        # Refused outright, with no fallback to the well-known document
+        with pytest.raises(DiscoveryError, match="loopback, private or link-local"):
+            await client_with_handler(handler, fake=fake).discover(challenge)
+        assert tried == ["metadata.example.com"]
 
     @pytest.mark.parametrize(
         "url",

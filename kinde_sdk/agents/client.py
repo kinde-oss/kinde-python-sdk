@@ -419,7 +419,7 @@ class KindeAgentClient:
 
         prm = await self._fetch_protected_resource_metadata(challenge_response)
         issuer = prm["authorization_servers"][0]
-        _require_secure(issuer, "authorization server")
+        # Not skipped like an unusable document: a public resource pointing at an internal address is refused outright
         await self._refuse_internal_from_public(issuer, "authorization server")
 
         metadata = await self._fetch_authorization_server_metadata(issuer)
@@ -504,6 +504,10 @@ class KindeAgentClient:
         servers = document.get("authorization_servers")
         if not isinstance(servers, list) or not servers or not isinstance(servers[0], str):
             return "The protected resource metadata lists no authorization server"
+        try:
+            _require_secure(servers[0], "authorization server")
+        except DiscoveryError as exc:
+            return str(exc)
         return None
 
     async def _may_fetch(self, metadata_url: str) -> bool:

@@ -23,14 +23,22 @@ except ImportError:  # pragma: no cover - Windows
 class AgentClientStorage(Protocol):
     """Where an agent keeps its tokens and DCR registrations.
 
-    A store shared between processes can also define these conditional
-    methods, each one atomic step. The client uses them when present:
+    A store can also define these conditional methods, each one atomic step.
+    The client uses them when present. Without them it reads, compares and then
+    writes, and another change can land in between: even within one process, a
+    sign-in or ``disconnect()`` during a refresh can be overwritten or undone.
+    Define them if the store is shared between processes or clients, or if one
+    client may refresh, sign in or disconnect at the same time. The built-in
+    stores all have them:
 
     - ``async delete_registration_if_client(key, client_id)`` deletes the
       registration only if it still has that ``client_id``.
     - ``async delete_tokens_if_refresh_token(key, refresh_token)`` deletes the
       tokens only if they still hold that ``refresh_token``, so a failed refresh
       never removes a newer pair another process just saved.
+    - ``async delete_tokens_if_access_token(key, access_token)`` deletes the
+      tokens only if they still hold that ``access_token``, so a refused token
+      never takes a newer sign-in with it.
     - ``async set_tokens_if_refresh_token(key, refresh_token, tokens)`` saves
       ``tokens`` only if the stored tokens still hold that ``refresh_token``, so a
       slow refresh never overwrites a newer sign-in or undoes a sign-out.
@@ -88,6 +96,11 @@ class InMemoryAgentStorage:
         if (self._tokens.get(key) or {}).get("refresh_token") == refresh_token:
             self._tokens.pop(key, None)
 
+    async def delete_tokens_if_access_token(self, key: str, access_token: str) -> None:
+        """Delete the tokens only if they still hold ``access_token``."""
+        if (self._tokens.get(key) or {}).get("access_token") == access_token:
+            self._tokens.pop(key, None)
+
     async def set_tokens_if_refresh_token(self, key: str, refresh_token: str, tokens: Dict[str, Any]) -> None:
         """Save ``tokens`` only if the stored tokens still hold ``refresh_token``."""
         stored = self._tokens.get(key)
@@ -107,7 +120,8 @@ class FileAgentStorage:
     your user profile, never a shared folder.
 
     File reads, writes and lock waits run in a worker thread, so a lock held by
-    another process never blocks the event loop.
+    another process never blocks the event loop. A cancelled save or delete still
+    finishes before the cancellation is raised.
 
     Several processes may share one file: each update holds an OS lock on a
     ``<path>.lock`` file next to it, so one process never overwrites another's
@@ -136,8 +150,9 @@ class FileAgentStorage:
         # Write then rename so a crash never leaves a half-written file
         fd, temp_path = tempfile.mkstemp(dir=directory, prefix=".kinde-agent-")
         try:
-            os.chmod(temp_path, 0o600)
             with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                # Inside the with, so a failure here still closes the file
+                os.chmod(temp_path, 0o600)
                 json.dump(data, handle)
             os.replace(temp_path, self.path)
         except BaseException:
@@ -202,7 +217,20 @@ class FileAgentStorage:
                     self._write(data)
 
         async with self._guard():
-            await asyncio.to_thread(run)
+            # A started thread can't be stopped, so if this call is cancelled, wait for the thread before
+            # releasing the lock: otherwise its late write could undo the next caller's change.
+            # A plain future, not a task, so shutting the loop down doesn't cancel it early.
+            worker = asyncio.get_running_loop().run_in_executor(None, run)
+            cancelled: Optional[asyncio.CancelledError] = None
+            while not worker.done():
+                try:
+                    await asyncio.wait([worker])
+                except asyncio.CancelledError as exc:
+                    cancelled = exc
+            if cancelled is not None:
+                worker.exception()  # mark any error as seen; the cancellation is what the caller gets
+                raise cancelled
+            worker.result()
 
     async def get_tokens(self, key: str) -> Optional[Dict[str, Any]]:
         return await self._get("tokens", key)
@@ -235,6 +263,12 @@ class FileAgentStorage:
         """Delete the tokens only if they still hold ``refresh_token``, under the file lock."""
         await self._transaction(
             lambda data: (data["tokens"].get(key) or {}).get("refresh_token") == refresh_token, "tokens", key, None
+        )
+
+    async def delete_tokens_if_access_token(self, key: str, access_token: str) -> None:
+        """Delete the tokens only if they still hold ``access_token``, under the file lock."""
+        await self._transaction(
+            lambda data: (data["tokens"].get(key) or {}).get("access_token") == access_token, "tokens", key, None
         )
 
     async def set_tokens_if_refresh_token(self, key: str, refresh_token: str, tokens: Dict[str, Any]) -> None:

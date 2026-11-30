@@ -176,6 +176,8 @@ class PendingAuthorization:
     client_id: str
     code_verifier: str = field(repr=False)
     registration_key: Optional[str] = None
+    # The RFC 8707 resource this attempt asked for, so the code exchange asks for the same one
+    resource: Optional[str] = None
     created_at: float = field(default_factory=time.time)
     used: bool = False
 
@@ -411,9 +413,6 @@ class KindeAgentClient:
             return self._as_metadata
 
         prm = await self._fetch_protected_resource_metadata(challenge_response)
-        resource = prm.get("resource")
-        if not isinstance(resource, str) or not resource_covers(resource, self.resource_url):
-            raise DiscoveryError(f"The protected resource metadata is for a different resource: {resource!r}")
         servers = prm.get("authorization_servers")
         if not isinstance(servers, list) or not servers or not isinstance(servers[0], str):
             raise DiscoveryError("The protected resource metadata lists no authorization server")
@@ -434,7 +433,8 @@ class KindeAgentClient:
     async def _get_json(self, url: str) -> Optional[Dict[str, Any]]:
         """GET a URL; return its JSON object body, or ``None`` when it isn't one."""
         try:
-            response = await self._http.get(url, headers={"Accept": "application/json"})
+            # Never follow a redirect: only this URL was checked, not where it points
+            response = await self._http.get(url, headers={"Accept": "application/json"}, follow_redirects=False)
         except httpx.HTTPError as exc:
             raise DiscoveryError(f"Could not fetch {url}: {type(exc).__name__}") from exc
         if response.status_code != 200:
@@ -446,7 +446,7 @@ class KindeAgentClient:
         return body if isinstance(body, dict) else None
 
     async def _fetch_protected_resource_metadata(self, challenge_response: Optional[httpx.Response]) -> Dict[str, Any]:
-        """Find the RFC 9728 document: challenge URL, then well-known URLs, then a probe."""
+        """Find the RFC 9728 document for this resource: challenge URL, then well-known URLs, then a probe."""
         candidates: List[str] = []
         if challenge_response is not None:
             challenge = find_bearer_challenge(challenge_response.headers.get_list("www-authenticate"))
@@ -465,14 +465,20 @@ class KindeAgentClient:
                 # An unreachable candidate shouldn't stop the next one being tried
                 failures.append(str(exc))
                 continue
-            if document is not None:
+            if document is None:
+                continue
+            resource = document.get("resource")
+            if isinstance(resource, str) and resource_covers(resource, self.resource_url):
                 return document
+            # Nor should a document for another resource
+            failures.append(f"The protected resource metadata is for a different resource: {resource!r}")
         if challenge_response is None:
             # No well-known document: ask the resource itself for a challenge
             try:
-                probe = await self._http.get(self.resource_url)
+                probe = await self._http.get(self.resource_url, follow_redirects=False)
             except httpx.HTTPError as exc:
-                raise DiscoveryError(f"Could not reach {self.resource_url}: {type(exc).__name__}") from exc
+                failures.append(f"Could not reach {self.resource_url}: {type(exc).__name__}")
+                raise DiscoveryError("; ".join(failures)) from exc
             challenge = find_bearer_challenge(probe.headers.get_list("www-authenticate"))
             metadata_url = challenge.get("resource_metadata") if challenge else None
             if (
@@ -617,7 +623,7 @@ class KindeAgentClient:
             "token_endpoint_auth_method": "none",
         }
         try:
-            response = await self._http.post(endpoint, json=request)
+            response = await self._http.post(endpoint, json=request, follow_redirects=False)
         except httpx.HTTPError as exc:
             raise RegistrationError(f"Could not reach the registration endpoint: {type(exc).__name__}") from exc
         error, description = _oauth_error(response)
@@ -712,6 +718,8 @@ class KindeAgentClient:
         verifier, challenge = _pkce_pair()
         state = secrets.token_urlsafe(32)
         scope = self._effective_scope(scopes)
+        # RFC 8707, which MCP requires; Kinde ignores it and sets the audience from the path
+        resource = self._resource_indicator
         params = {
             "response_type": "code",
             "client_id": identity["client_id"],
@@ -719,8 +727,7 @@ class KindeAgentClient:
             "state": state,
             "code_challenge": challenge,
             "code_challenge_method": "S256",
-            # RFC 8707, which MCP requires; Kinde ignores it and sets the audience from the path
-            "resource": self._resource_indicator,
+            "resource": resource,
         }
         if scope:
             params["scope"] = scope
@@ -735,6 +742,7 @@ class KindeAgentClient:
             client_id=identity["client_id"],
             code_verifier=verifier,
             registration_key=identity.get("registration_key"),
+            resource=resource,
         )
 
     async def complete_authorization(self, pending: PendingAuthorization, callback_url: str) -> None:
@@ -775,7 +783,8 @@ class KindeAgentClient:
             "code": code,
             "redirect_uri": pending.redirect_uri,
             "code_verifier": pending.code_verifier,
-            "resource": self._resource_indicator,
+            # What the code was issued for, even if discovery has found another document since
+            "resource": pending.resource or self._resource_indicator,
         }
         headers = {"Accept": "application/json"}
         self._apply_client_auth(identity, data, headers)
@@ -829,7 +838,8 @@ class KindeAgentClient:
     async def _post_token(self, endpoint: str, data: Dict[str, str], headers: Dict[str, str]) -> httpx.Response:
         """POST to the token endpoint, turning network errors into :class:`TokenRequestError`."""
         try:
-            return await self._http.post(endpoint, data=data, headers=headers)
+            # Never follow a redirect: it would resend the secrets to wherever it points
+            return await self._http.post(endpoint, data=data, headers=headers, follow_redirects=False)
         except httpx.HTTPError as exc:
             raise TokenRequestError(f"Could not reach the token endpoint: {type(exc).__name__}") from exc
 
@@ -965,6 +975,18 @@ class KindeAgentClient:
                 await self.storage.delete_tokens(self._token_key)
         return await self.storage.get_tokens(self._token_key)
 
+    async def _drop_refused_access_token(self, access_token: str) -> None:
+        """Delete the stored tokens if they are just this refused access token, with nothing to refresh it with."""
+        delete_if = getattr(self.storage, "delete_tokens_if_access_token", None)
+        stored = await self.storage.get_tokens(self._token_key)
+        if not stored or stored.get("access_token") != access_token or stored.get("refresh_token"):
+            return
+        if delete_if is not None:
+            # The storage checks and deletes in one step, so a new sign-in can't slip in between
+            await delete_if(self._token_key, access_token)
+        else:
+            await self.storage.delete_tokens(self._token_key)
+
     async def _usable_tokens(self) -> Dict[str, Any]:
         """Return stored tokens, refreshing or signing in first when needed."""
         tokens = await self.storage.get_tokens(self._token_key)
@@ -1038,8 +1060,9 @@ class KindeAgentClient:
         ``url`` is empty (the resource URL itself), a path on the resource's
         origin, or an absolute URL on that origin. A body that can only be read
         once (a generator as ``content`` or ``data``, or ``files``) is never resent: on a
-        ``401`` the tokens are refreshed and the response is returned, so send
-        the request again with a fresh body.
+        ``401`` the tokens are refreshed if possible and the response is returned, so send
+        the request again with a fresh body. Tokens that can't be refreshed are dropped, so
+        that next call signs in.
         """
         target = self._resolve(url)
         headers = dict(kwargs.pop("headers", None) or {})
@@ -1055,7 +1078,13 @@ class KindeAgentClient:
             # A body that can only be read once is gone now: refresh so the caller's next try
             # works, but return this response rather than resend an empty body
             if response.status_code == 401:
-                await self.refresh(stale_access_token=tokens["access_token"])
+                try:
+                    await self.refresh(stale_access_token=tokens["access_token"])
+                except (DiscoveryError, TokenRequestError) as exc:
+                    # Keep the tokens, which may still refresh later, and the response the caller needs
+                    logger.info("Could not refresh after a 401: %s", exc)
+                else:
+                    await self._drop_refused_access_token(tokens["access_token"])
             return response
         if response.status_code == 401:
             refreshed = await self.refresh(stale_access_token=tokens["access_token"])
@@ -1103,7 +1132,7 @@ class KindeAgentClient:
                 headers: Dict[str, str] = {}
                 self._apply_client_auth(identity, data, headers)
                 try:
-                    response = await self._http.post(endpoint, data=data, headers=headers)
+                    response = await self._http.post(endpoint, data=data, headers=headers, follow_redirects=False)
                     if response.status_code != 200:
                         logger.info("Token revocation returned HTTP %s", response.status_code)
                 except httpx.HTTPError as exc:

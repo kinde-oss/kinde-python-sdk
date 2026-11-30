@@ -1,7 +1,11 @@
 import asyncio
+import contextlib
+import json
 import os
 import stat
 import sys
+import tempfile
+import threading
 import time
 from urllib.parse import parse_qs, urlsplit
 
@@ -177,8 +181,6 @@ class TestDcrFlow:
         await client.connect()
 
         register = next(r for r in fake.requests if r.url.path.endswith("/register"))
-        import json
-
         body = json.loads(register.content)
         assert body["token_endpoint_auth_method"] == "none"
         assert body["redirect_uris"] == [REDIRECT]
@@ -1124,7 +1126,10 @@ class TestReviewEdgeCases:
         assert (await client.request("GET")).status_code == 200
 
     async def test_unreachable_challenge_url_falls_back_to_well_known(self, fake):
+        tried = []
+
         def handler(request):
+            tried.append(str(request.url))
             if request.url.host == "metadata.example.com":
                 raise httpx.ConnectTimeout("timed out", request=request)
             return fake.handle(request)
@@ -1134,6 +1139,103 @@ class TestReviewEdgeCases:
             401, headers={"WWW-Authenticate": 'Bearer resource_metadata="https://metadata.example.com/prm"'}
         )
         assert (await client.discover(challenge))["issuer"] == ISSUER
+        # The challenge's URL is tried first, and only then the well-known one
+        assert tried[:2] == [
+            "https://metadata.example.com/prm",
+            "https://api.example.com/.well-known/oauth-protected-resource/mcp",
+        ]
+
+    async def test_challenge_document_for_another_resource_falls_back_to_well_known(self, fake):
+        def handler(request):
+            if request.url.host == "metadata.example.com":
+                servers = ["https://other-as.example.com"]
+                other = {"resource": "https://api.example.com/other", "authorization_servers": servers}
+                return httpx.Response(200, json=other)
+            return fake.handle(request)
+
+        client = client_with_handler(handler, fake=fake)
+        challenge = httpx.Response(
+            401, headers={"WWW-Authenticate": 'Bearer resource_metadata="https://metadata.example.com/prm"'}
+        )
+        assert (await client.discover(challenge))["issuer"] == ISSUER
+
+    async def test_only_documents_for_another_resource_reports_the_mismatch(self, fake):
+        def handler(request):
+            if request.url.path == "/mcp":
+                raise httpx.ConnectTimeout("timed out", request=request)
+            return httpx.Response(200, json={"resource": "https://api.example.com/other"})
+
+        with pytest.raises(DiscoveryError, match="different resource: 'https://api.example.com/other'"):
+            await client_with_handler(handler, fake=fake).discover()
+
+    @pytest.mark.parametrize("target", ["challenge", "probe", "authorization server"])
+    async def test_discovery_does_not_follow_redirects(self, fake, target):
+        reached = []
+
+        def handler(request):
+            if request.url.host == "internal.example.net":
+                reached.append(str(request.url))
+                return httpx.Response(404)
+            path = request.url.path
+            if target == "challenge":
+                redirect = request.url.host == "metadata.example.com"
+            elif target == "probe":
+                if "oauth-protected-resource" in path:
+                    return httpx.Response(404)
+                redirect = path == "/mcp"
+            else:
+                redirect = "oauth-authorization-server" in path
+            if redirect:
+                return httpx.Response(307, headers={"location": "https://internal.example.net/"})
+            return fake.handle(request)
+
+        client = client_with_handler(handler, fake=fake)
+        client._http.follow_redirects = True
+        challenge = None
+        if target == "challenge":
+            challenge = httpx.Response(
+                401, headers={"WWW-Authenticate": 'Bearer resource_metadata="https://metadata.example.com/prm"'}
+            )
+        with contextlib.suppress(DiscoveryError):
+            await client.discover(challenge)
+        assert reached == []
+
+    @pytest.mark.parametrize("endpoint", ["token", "revoke", "register"])
+    async def test_credentials_are_not_resent_to_a_redirect(self, fake, endpoint):
+        client = make_client(fake)
+        await client.connect()
+        redirected, leaked = [], []
+
+        def handler(request):
+            if request.url.host == "other.example.net":
+                leaked.append(request.content)
+                return httpx.Response(400)
+            if request.method == "POST" and request.url.path.endswith(f"/{endpoint}"):
+                redirected.append(request)
+                return httpx.Response(307, headers={"location": "https://other.example.net/"})
+            return fake.handle(request)
+
+        client._http = httpx.AsyncClient(transport=httpx.MockTransport(handler), follow_redirects=True)
+        if endpoint == "token":
+            with pytest.raises(TokenRequestError, match="307"):
+                await client.refresh()
+        elif endpoint == "revoke":
+            await client.disconnect()
+        else:
+            with pytest.raises(RegistrationError, match="307"):
+                await client.begin_authorization(redirect_uri="http://127.0.0.1:9999/callback")
+        assert len(redirected) == 1 and leaked == []
+
+    async def test_code_exchange_asks_for_the_resource_the_attempt_started_with(self, fake):
+        client = make_client(fake, client_metadata_url=CIMD_URL)
+        pending = await client.begin_authorization()
+        pending = PendingAuthorization.from_dict(json.loads(json.dumps(pending.to_dict())))
+        callback = fake.authorize(pending.authorization_url)
+        # Rediscovery meanwhile found a document naming the parent resource
+        client._prm = {**client._prm, "resource": "https://api.example.com"}
+        await client.complete_authorization(pending, callback)
+        exchange = next(r for r in fake.requests if is_grant(r, "authorization_code"))
+        assert form_of(exchange)["resource"] == RESOURCE_URL
 
     async def test_no_reachable_metadata_reports_why(self, fake):
         def handler(request):
@@ -1179,6 +1281,75 @@ class TestReviewEdgeCases:
         # The caller's retry with a fresh body uses the refreshed token
         assert (await client.request("POST", **{argument: body()})).status_code == 200
 
+    @pytest.mark.parametrize("storage_class", ["memory", "file", "basic"])
+    async def test_one_shot_body_with_a_refused_access_only_token_signs_in_next_time(
+        self, fake, tmp_path, storage_class
+    ):
+        storage = _storage(storage_class, tmp_path, hide="delete_tokens_if_access_token")
+        client = make_client(fake, client_metadata_url=CIMD_URL, storage=storage)
+        await client.connect()
+        key = f"{RESOURCE_URL}|default"
+        await storage.set_tokens(key, {**(await storage.get_tokens(key)), "refresh_token": None})
+        fake.active_tokens.clear()
+
+        async def body():
+            yield b"{}"
+
+        assert (await client.request("POST", content=body())).status_code == 401
+        assert await storage.get_tokens(key) is None
+        # The next call signs in
+        assert (await client.request("POST", content=body())).status_code == 200
+
+    @pytest.mark.parametrize("storage_class", ["memory", "file", "basic"])
+    @pytest.mark.parametrize("refresh_token", [None, "r"])
+    async def test_dropping_a_refused_access_token_keeps_a_newer_session(
+        self, fake, tmp_path, storage_class, refresh_token
+    ):
+        storage = _storage(storage_class, tmp_path, hide="delete_tokens_if_access_token")
+        client = make_client(fake, client_metadata_url=CIMD_URL, storage=storage)
+        newer = {"access_token": "newer", "refresh_token": refresh_token}
+        await storage.set_tokens(client._token_key, newer)
+        await client._drop_refused_access_token("refused")
+        assert await storage.get_tokens(client._token_key) == newer
+
+    async def test_dropping_a_refused_access_token_keeps_a_sign_in_saved_during_the_check(self, fake):
+        newer = {"access_token": "newer", "refresh_token": None}
+
+        class Storage(InMemoryAgentStorage):
+            async def delete_tokens_if_access_token(self, key, access_token):
+                await self.set_tokens(key, newer)  # another process signs in just before the delete
+                await super().delete_tokens_if_access_token(key, access_token)
+
+        storage = Storage()
+        client = make_client(fake, client_metadata_url=CIMD_URL, storage=storage)
+        await storage.set_tokens(client._token_key, {"access_token": "refused", "refresh_token": None})
+        await client._drop_refused_access_token("refused")
+        assert await storage.get_tokens(client._token_key) == newer
+
+    @pytest.mark.parametrize("failing", ["refresh", "discovery"])
+    async def test_one_shot_body_gets_its_401_when_the_refresh_fails(self, fake, failing):
+        storage = InMemoryAgentStorage()
+        client = make_client(fake, client_metadata_url=CIMD_URL, storage=storage)
+        await client.connect()
+        before = await storage.get_tokens(f"{RESOURCE_URL}|default")
+        fake.active_tokens.clear()
+
+        def handler(request):
+            if request.url.path.endswith("/token") or ".well-known" in request.url.path:
+                raise httpx.ConnectTimeout("timed out", request=request)
+            return fake.handle(request)
+
+        client._http = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+        if failing == "discovery":
+            client._as_metadata = None
+
+        async def body():
+            yield b"{}"
+
+        assert (await client.request("POST", content=body())).status_code == 401
+        # The tokens may still refresh once the server is back
+        assert await storage.get_tokens(f"{RESOURCE_URL}|default") == before
+
     async def test_form_body_is_still_retried(self, fake):
         client = make_client(fake, client_metadata_url=CIMD_URL)
         await client.connect()
@@ -1195,7 +1366,9 @@ class TestReviewEdgeCases:
         response = await client.request("POST", json={"jsonrpc": "2.0"})
         assert response.status_code == 200
         posts = [r for r in fake.requests if r.url.host == "api.example.com" and r.method == "POST"]
-        assert [r.content for r in posts] == [b'{"jsonrpc":"2.0"}'] * 2
+        # Compared decoded, because JSON spacing differs between httpx versions
+        assert len(posts) == 2 and posts[0].content == posts[1].content
+        assert json.loads(posts[0].content) == {"jsonrpc": "2.0"}
 
     async def test_listener_close_does_not_wait_for_a_stalled_connection(self):
         listener = _LoopbackListener("http://127.0.0.1/callback")
@@ -1225,6 +1398,10 @@ async def test_file_lock_wait_does_not_block_the_event_loop(tmp_path):
     await storage.set_tokens("k", {"access_token": "a"})
     holder = os.open(path + ".lock", os.O_RDWR)
     fcntl.flock(holder, fcntl.LOCK_EX)  # another process holds the lock
+    # If the wait did block the loop, this frees the lock so the test fails instead of hanging
+    watchdog = threading.Timer(5, fcntl.flock, (holder, fcntl.LOCK_UN))
+    watchdog.daemon = True
+    watchdog.start()
     try:
         write = asyncio.ensure_future(storage.set_tokens("k", {"access_token": "b"}))
         ticks = 0
@@ -1233,10 +1410,76 @@ async def test_file_lock_wait_does_not_block_the_event_loop(tmp_path):
             ticks += 1
         assert ticks == 5 and not write.done()
     finally:
+        watchdog.cancel()
+        watchdog.join()  # so it can't touch the descriptor once it is closed
         fcntl.flock(holder, fcntl.LOCK_UN)
         os.close(holder)
     await asyncio.wait_for(write, 5)
     assert await storage.get_tokens("k") == {"access_token": "b"}
+
+
+@pytest.mark.parametrize("cancels", [1, 2])
+async def test_cancelled_file_write_finishes_before_the_next_one_starts(tmp_path, cancels):
+    storage = FileAgentStorage(str(tmp_path / "tokens.json"))
+    await storage.set_tokens("k", {"access_token": "old"})
+    real_lock, started, proceed = storage._file_lock, threading.Event(), threading.Event()
+
+    @contextlib.contextmanager
+    def slow_first_lock():
+        if not started.is_set():
+            started.set()
+            proceed.wait(5)
+        with real_lock():
+            yield
+
+    storage._file_lock = slow_first_lock
+    write = asyncio.ensure_future(storage.set_tokens("k", {"access_token": "late"}))
+    while not started.is_set():
+        await asyncio.sleep(0.01)
+    for _ in range(cancels):
+        write.cancel()
+        await asyncio.sleep(0.01)
+    delete = asyncio.ensure_future(storage.delete_tokens("k"))
+    await asyncio.sleep(0.05)
+    assert not write.done() and not delete.done()
+    proceed.set()
+    with pytest.raises(asyncio.CancelledError):
+        await write
+    await delete
+    assert await storage.get_tokens("k") is None
+
+
+async def test_failed_file_write_reaches_the_caller(tmp_path, monkeypatch):
+    storage = FileAgentStorage(str(tmp_path / "tokens.json"))
+
+    def fail(data):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(storage, "_write", fail)
+    with pytest.raises(OSError, match="disk full"):
+        await storage.set_tokens("k", {"access_token": "a"})
+
+
+@pytest.mark.parametrize("step", ["chmod", "dump"])
+def test_failed_file_write_leaves_nothing_open_or_behind(tmp_path, monkeypatch, step):
+    storage = FileAgentStorage(str(tmp_path / "tokens.json"))
+    descriptors, real_mkstemp = [], tempfile.mkstemp
+
+    def recording_mkstemp(*args, **kwargs):
+        fd, path = real_mkstemp(*args, **kwargs)
+        descriptors.append(fd)
+        return fd, path
+
+    def fail(*args, **kwargs):
+        raise OSError("refused")
+
+    monkeypatch.setattr(tempfile, "mkstemp", recording_mkstemp)
+    monkeypatch.setattr(*((os, "chmod") if step == "chmod" else (json, "dump")), fail)
+    with pytest.raises(OSError, match="refused"):
+        storage._write({})
+    with pytest.raises(OSError):
+        os.fstat(descriptors[0])
+    assert list(tmp_path.iterdir()) == []
 
 
 def _storage(kind: str, tmp_path, *, hide: str):

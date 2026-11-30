@@ -333,6 +333,8 @@ A CLI agent uses a loopback redirect (`http://127.0.0.1/callback`, port picked a
 
 `FileAgentStorage` keeps refresh tokens and client secrets in plain text, readable only by you on macOS and Linux (mode 0600). On Windows that mode has no effect and the file takes its folder's access rules, so keep it in a folder only you can read, such as one under your user profile.
 
+If you write your own store, also add the optional conditional methods described on `AgentClientStorage`, unless nothing else can change the session during a refresh. Without them, a sign-in or `disconnect()` that happens while a refresh is in flight can be overwritten or undone, even within one process.
+
 Agents built on the official MCP client use the adapter instead:
 
 ```python

@@ -21,7 +21,7 @@ import socket
 import time
 import webbrowser
 from dataclasses import asdict, dataclass, field
-from typing import Any, Awaitable, Callable, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Awaitable, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 from urllib.parse import parse_qs, quote_plus, urlencode, urlsplit
 
 import httpx
@@ -1037,7 +1037,7 @@ class KindeAgentClient:
 
         ``url`` is empty (the resource URL itself), a path on the resource's
         origin, or an absolute URL on that origin. A body that can only be read
-        once (a generator as ``content``, or ``files``) is never resent: on a
+        once (a generator as ``content`` or ``data``, or ``files``) is never resent: on a
         ``401`` the tokens are refreshed and the response is returned, so send
         the request again with a fresh body.
         """
@@ -1116,8 +1116,11 @@ class KindeAgentClient:
 
 def _body_is_replayable(kwargs: Dict[str, Any]) -> bool:
     """Whether the request body in ``kwargs`` can be sent again: no body, bytes, text, JSON or a form."""
-    content = kwargs.get("content")
+    content, data = kwargs.get("content"), kwargs.get("data")
     if content is not None and not isinstance(content, (bytes, bytearray, str)):
+        return False
+    # httpx sends ``data`` that isn't a form as raw content, so it can be a generator too
+    if data is not None and not isinstance(data, (Mapping, bytes, bytearray, str)):
         return False
     return not kwargs.get("files")
 

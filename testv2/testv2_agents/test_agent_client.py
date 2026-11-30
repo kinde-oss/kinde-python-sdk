@@ -1162,7 +1162,9 @@ class TestReviewEdgeCases:
         assert await storage.get_tokens(f"{RESOURCE_URL}|default") is None
         assert await storage.get_registration(REGISTRATION_KEY) is None
 
-    async def test_one_shot_body_is_not_resent_after_a_401(self, fake):
+    @pytest.mark.filterwarnings("ignore:Use 'content=:DeprecationWarning")
+    @pytest.mark.parametrize("argument", ["content", "data"])
+    async def test_one_shot_body_is_not_resent_after_a_401(self, fake, argument):
         client = make_client(fake, client_metadata_url=CIMD_URL)
         await client.connect()
         fake.active_tokens.clear()
@@ -1170,12 +1172,21 @@ class TestReviewEdgeCases:
         async def body():
             yield b'{"jsonrpc": "2.0"}'
 
-        response = await client.request("POST", content=body())
+        response = await client.request("POST", **{argument: body()})
         assert response.status_code == 401
         assert len([r for r in fake.requests if r.url.host == "api.example.com" and r.method == "POST"]) == 1
         assert len([r for r in fake.requests if is_grant(r, "refresh_token")]) == 1
         # The caller's retry with a fresh body uses the refreshed token
-        assert (await client.request("POST", content=body())).status_code == 200
+        assert (await client.request("POST", **{argument: body()})).status_code == 200
+
+    async def test_form_body_is_still_retried(self, fake):
+        client = make_client(fake, client_metadata_url=CIMD_URL)
+        await client.connect()
+        fake.active_tokens.clear()
+        response = await client.request("POST", data={"name": "value"})
+        assert response.status_code == 200
+        posts = [r for r in fake.requests if r.url.host == "api.example.com" and r.method == "POST"]
+        assert [r.content for r in posts] == [b"name=value"] * 2
 
     async def test_buffered_body_is_still_retried(self, fake):
         client = make_client(fake, client_metadata_url=CIMD_URL)

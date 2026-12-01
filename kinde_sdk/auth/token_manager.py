@@ -137,9 +137,14 @@ class TokenManager:
         response.raise_for_status()
         token_data = response.json()
         
-        self.set_tokens(token_data)
-        self._notify_tokens_changed()
-        return self.tokens["access_token"]
+        # A code exchange is a new authorization: its tokens replace the stored
+        # ones, so an ID or refresh token from an earlier sign-in is never kept
+        # alongside them. The lock is held until they are saved, so the tokens
+        # and their revision change together.
+        with self.lock:
+            self.set_tokens(token_data, replace=True)
+            self._notify_tokens_changed()
+            return self.tokens["access_token"]
 
     def _notify_tokens_changed(self, refreshed: bool = False):
         """

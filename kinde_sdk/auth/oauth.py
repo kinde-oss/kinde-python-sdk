@@ -804,10 +804,18 @@ class OAuth:
         if not token_manager:
             return authentication_context_from_claims()
 
+        trust_auth_time = self.is_step_up_supported()
+        # Read both claim sets under the lock, so they always come from the same
+        # authorization: a step-up or sign-in replacing the tokens in between
+        # could otherwise pair a new ID token with an old access token.
+        with token_manager.lock:
+            id_token_claims = token_manager.get_claims("id_token")
+            access_token_claims = token_manager.get_claims("access_token")
+
         return authentication_context_from_claims(
-            id_token_claims=token_manager.get_claims("id_token"),
-            access_token_claims=token_manager.get_claims("access_token"),
-            trust_auth_time=self.is_step_up_supported(),
+            id_token_claims=id_token_claims,
+            access_token_claims=access_token_claims,
+            trust_auth_time=trust_auth_time,
         )
 
     def has_authentication_context(

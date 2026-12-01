@@ -17,8 +17,6 @@ from starlette.testclient import TestClient
 from kinde_sdk.auth.oauth import OAuth
 from kinde_sdk.core.exceptions import (
     KindeCallbackError,
-    KindeLoginException,
-    KindeTokenException,
     LoginRequiredError,
     UnmetAuthenticationRequirementsError,
 )
@@ -140,7 +138,7 @@ def assert_not_sent_anywhere(response):
 class TestFastAPIStepUp:
     def test_login_callback_is_unchanged(self, site):
         response = sign_in(site)
-        assert location(response).startswith("http://testserver/?state=")
+        assert location(response) == "http://testserver/"
         assert site.client.get("/whoami").json()["authenticated"] is True
 
     def test_step_up_request_is_interactive_and_carries_the_requirement(self, site):
@@ -163,7 +161,7 @@ class TestFastAPIStepUp:
         # The existing callback appends the state to the post-login redirect
         assert (
             location(response)
-            == f"http://testserver/payouts?tab=bank&state={params['state']}"
+            == "http://testserver/payouts?tab=bank"
         )
         response = site.client.get(location(response))
         assert response.status_code == 200 and response.text == "payouts"
@@ -199,7 +197,7 @@ class TestFastAPIStepUp:
             "/callback", params={"code": "step_up_code", "state": params["state"]}
         )
 
-        assert location(response) == f"http://testserver/?state={params['state']}"
+        assert location(response) == "http://testserver/"
 
     def test_a_post_does_not_inherit_an_abandoned_return_location(self, site):
         sign_in(site)
@@ -211,7 +209,7 @@ class TestFastAPIStepUp:
             "/callback", params={"code": "step_up_code", "state": params["state"]}
         )
 
-        assert location(response) == f"http://testserver/?state={params['state']}"
+        assert location(response) == "http://testserver/"
 
     def test_explicit_return_location(self, site):
         sign_in(site)
@@ -226,7 +224,7 @@ class TestFastAPIStepUp:
 
         assert (
             location(response)
-            == f"http://testserver/transfer/confirm?state={params['state']}"
+            == "http://testserver/transfer/confirm"
         )
 
 
@@ -442,7 +440,7 @@ class TestFastAPICallbackErrors:
         )
         assert (
             location(response)
-            == f"http://testserver/payouts?tab=bank&state={params['state']}"
+            == "http://testserver/payouts?tab=bank"
         )
 
     def test_callback_with_a_code_and_a_wrong_state_keeps_the_return_location(
@@ -451,8 +449,10 @@ class TestFastAPICallbackErrors:
         sign_in(site)
         params = start_step_up(site, "/payouts?tab=bank")
 
-        with pytest.raises(KindeLoginException, match="Invalid state"):
-            site.client.get("/callback", params={"code": "whatever", "state": "forged"})
+        response = site.client.get(
+            "/callback", params={"code": "whatever", "state": "forged"}
+        )
+        assert response.status_code == 400
 
         site.http.token_responses.append(stepped_up_tokens())
         response = site.client.get(
@@ -460,7 +460,7 @@ class TestFastAPICallbackErrors:
         )
         assert (
             location(response)
-            == f"http://testserver/payouts?tab=bank&state={params['state']}"
+            == "http://testserver/payouts?tab=bank"
         )
 
     def test_id_token_from_another_login_does_not_step_the_session_up(self, site):
@@ -477,11 +477,11 @@ class TestFastAPICallbackErrors:
                 },
             )
         )
-        with pytest.raises(KindeLoginException, match="ID token"):
-            site.client.get(
-                "/callback",
-                params={"code": "someone_elses_code", "state": params["state"]},
-            )
+        response = site.client.get(
+            "/callback",
+            params={"code": "someone_elses_code", "state": params["state"]},
+        )
+        assert response.status_code == 400
 
         # Still signed in, and still without the context the page requires
         who = site.client.get("/whoami").json()
@@ -512,12 +512,13 @@ class TestFastAPICallbackErrors:
         site.client.get("/callback", params={"error": UNMET, "state": params["state"]})
 
         # A later, ordinary login goes to the default page
-        assert location(sign_in(site)).startswith("http://testserver/?state=")
+        assert location(sign_in(site)) == "http://testserver/"
 
     def test_other_callback_errors_are_unchanged(self, site):
-        # As before this change, any other error falls through to the code exchange
+        # Any other error isn't raised to the app: without a code the callback is rejected
         state = query(location(site.client.get("/login")))["state"]
-        with pytest.raises(KindeTokenException):
-            site.client.get(
-                "/callback", params={"error": "access_denied", "state": state}
-            )
+        response = site.client.get(
+            "/callback", params={"error": "access_denied", "state": state}
+        )
+        assert response.status_code == 400
+        assert site.client.get("/whoami").json()["authenticated"] is False

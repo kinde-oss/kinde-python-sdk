@@ -242,10 +242,6 @@ class FastAPIFramework(FrameworkInterface):
                         self._logger.warning("Invalid reauth state: %s", type(ex).__name__)
                         return HTMLResponse("Error parsing reauth state", status_code=400)
 
-            # Reject before handle_redirect, which would consume the pending state
-            if not code:
-                return HTMLResponse("Authentication failed: Missing authorization code", status_code=400)
-
             # A step-up the user cannot meet (or login_required after prompt=none)
             # is a final answer. Hand it to the app: the core validates the state
             # and raises the error. Never redirect to login or retry from here.
@@ -268,6 +264,10 @@ class FastAPIFramework(FrameworkInterface):
                 except Exception as e:
                     return PlainTextResponse(f"Authentication failed: {str(e)}", status_code=400)
                 return PlainTextResponse("Authentication failed", status_code=400)
+
+            # Reject before handle_redirect, which would consume the pending state
+            if not code:
+                return HTMLResponse("Authentication failed: Missing authorization code", status_code=400)
 
             user_id = request.session.get('user_id') or str(uuid.uuid4())
 

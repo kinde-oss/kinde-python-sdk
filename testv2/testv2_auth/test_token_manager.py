@@ -451,6 +451,31 @@ class TestTokenManagerExtended(unittest.TestCase):
         # Replaced in place: the session keeps a reference to this dict
         self.assertIs(self.token_manager.tokens, tokens)
 
+    def test_exchange_code_drops_tokens_from_an_earlier_authorization(self):
+        """Test that a code exchange keeps no ID or refresh token from before it"""
+        self.token_manager.set_tokens({
+            "access_token": jwt.encode({"sub": "user123"}, "k" * 32, algorithm="HS256"),
+            "refresh_token": "first_refresh_token",
+            "id_token": jwt.encode({"sub": "user123", "acr": "mfa"}, "k" * 32, algorithm="HS256"),
+            "expires_in": 3600
+        })
+        self.token_manager.set_redirect_uri("http://localhost/callback")
+        second_access_token = jwt.encode({"sub": "user123", "jti": "second"}, "k" * 32, algorithm="HS256")
+
+        with patch('requests.post') as mock_post:
+            mock_response = MagicMock()
+            mock_response.raise_for_status = MagicMock()
+            # The new response has no ID token and no refresh token
+            mock_response.json.return_value = {"access_token": second_access_token, "expires_in": 3600}
+            mock_post.return_value = mock_response
+
+            token = asyncio_test(self.token_manager.exchange_code_for_token("auth_code"))
+
+        self.assertEqual(token, second_access_token)
+        self.assertNotIn("refresh_token", self.token_manager.tokens)
+        self.assertNotIn("id_token", self.token_manager.tokens)
+        self.assertEqual(self.token_manager.get_claims("id_token"), {})
+
 # Helper function to run async tests
 def asyncio_test(coro):
     """Run a coroutine in the event loop and return its result."""

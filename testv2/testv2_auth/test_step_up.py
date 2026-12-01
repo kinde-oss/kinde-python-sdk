@@ -602,16 +602,14 @@ class TestSessionUpdate:
             oauth, http, token_response("login", id_claims={"auth_time": 1000})
         )
 
-        # The step-up response has no refresh token and no ID token
-        second = token_response(
-            "step-up", access_claims={"acr": "mfa"}, refresh=False, id_token=False
-        )
+        # The step-up response has no refresh token
+        second = token_response("step-up", access_claims={"acr": "mfa"}, refresh=False)
         await complete_callback(oauth, http, await oauth.step_up(acr="mfa"), second)
 
         token_manager = oauth._session_manager.get_token_manager(USER_ID)
         assert "refresh_token" not in token_manager.tokens
-        assert "id_token" not in token_manager.tokens
-        assert token_manager.get_claims("id_token") == {}
+        assert token_manager.get_claims("id_token")["jti"] == "id-step-up"
+        assert "auth_time" not in token_manager.get_claims("id_token")
         assert token_manager.tokens["access_token"] == second["access_token"]
 
     async def test_refresh_after_step_up_uses_the_new_refresh_token(self, oauth, http):
@@ -762,19 +760,21 @@ class TestIdTokenValidation:
                 oauth, http, url, token_response("first", id_claims={"aud": ["x"]})
             )
 
-        # The same request can't be finished a second time, even with a good token
-        with pytest.raises(KindeLoginException, match="nonce"):
+        # The same request can't be finished a second time, even with a good token:
+        # its state and nonce were both consumed by the first callback
+        with pytest.raises(KindeLoginException, match="state"):
             await complete_callback(oauth, http, url, token_response("second"))
+        assert StorageManager().get("user:state") is None
         assert StorageManager().get("user:nonce") is None
 
-    async def test_response_without_an_id_token_is_still_accepted(self, oauth, http):
+    async def test_response_without_an_id_token_is_rejected(self, oauth, http):
         response = token_response(
             "login", access_claims={"acr": "mfa"}, id_token=False
         )
-        await sign_in(oauth, http, response)
+        with pytest.raises(KindeLoginException, match="ID token"):
+            await sign_in(oauth, http, response)
 
-        assert oauth.is_authenticated() is True
-        assert oauth.get_authentication_context()["acr"] == "mfa"
+        assert oauth.is_authenticated() is False
 
 
 # ---------------------------------------------------------------------------
@@ -824,9 +824,15 @@ class TestGetAuthenticationContext:
         response = token_response(
             "login",
             access_claims={"acr": "phr", "amr": ["passkey"], "auth_time": 1111},
-            id_token=False,
         )
         await sign_in(oauth, http, response)
+
+        # A callback always carries an ID token. A session without one (stored
+        # through set_user_data(), say) is read from its access token.
+        token_manager = oauth._session_manager.get_token_manager(USER_ID)
+        token_manager.tokens.pop("id_token")
+        token_manager.tokens.pop("id_token_claims")
+
         assert oauth.get_authentication_context() == {
             "acr": "phr",
             "amr": ["passkey"],

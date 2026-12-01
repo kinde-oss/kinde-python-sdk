@@ -16,7 +16,7 @@ from kinde_sdk.core.framework.framework_factory import FrameworkFactory
 from .config_loader import load_config
 from .enums import IssuerRouteTypes, PromptTypes
 from .login_options import LoginOptions
-from kinde_sdk.core.helpers import generate_random_string, generate_pkce_pair, get_user_details as helper_get_user_details, get_user_details_sync
+from kinde_sdk.core.helpers import REQUEST_TIMEOUT, generate_random_string, generate_pkce_pair, get_user_details as helper_get_user_details, get_user_details_sync
 from kinde_sdk.core.exceptions import (
     KindeConfigurationException,
     KindeLoginException,
@@ -55,6 +55,24 @@ def _on_event_loop() -> bool:
     except RuntimeError:
         return False
     return True
+
+
+
+def _describe_token_error(response: requests.Response) -> str:
+    """Summarise a failed token response without echoing its body.
+
+    Only the status code and the standard OAuth ``error`` code (RFC 6749 5.2)
+    are kept; the raw body and ``error_description`` may reflect request data.
+    """
+    message = f"Token exchange failed with status {response.status_code}"
+    try:
+        body = response.json()
+    except ValueError:
+        return message
+    error = body.get("error") if isinstance(body, dict) else None
+    if isinstance(error, str) and error.replace("_", "").isalnum() and len(error) <= 64:
+        message += f" ({error})"
+    return message
 
 
 class OAuth:
@@ -97,6 +115,10 @@ class OAuth:
         # Validate required configurations
         if not self.client_id:
             raise KindeConfigurationException("Client ID is required.")
+        # Don't let a secretless (PKCE) instance for the same client_id wipe a configured secret
+        if self.client_secret:
+            UserSession.client_secrets[self.client_id] = self.client_secret
+        UserSession.client_hosts[self.client_id] = self.host
         
         # OpenID discovery document, cached by _fetch_openid_configuration()
         self._openid_configuration = None
@@ -127,9 +149,7 @@ class OAuth:
 
         self._session_manager = UserSession()
 
-        # Logging settings
         self._logger = logging.getLogger("kinde_sdk")
-        self._logger.setLevel(logging.INFO)
 
         # Authentication properties
         self.verify_ssl = True
@@ -245,9 +265,7 @@ class OAuth:
             token_manager=token_manager,
             logger=self._logger
         )
-            
-        # Get claims from token manager
-        self._logger.info(f"Get the claims from the token manager {user_details}")
+
         return user_details
 
     def _set_api_endpoints(self):
@@ -271,7 +289,7 @@ class OAuth:
         openid_config_url = f"{self.host}/.well-known/openid-configuration"
         
         # Make the request
-        response = requests.get(openid_config_url)
+        response = requests.get(openid_config_url, timeout=REQUEST_TIMEOUT)
         
         if response.status_code == 200:
             config = response.json()
@@ -859,9 +877,14 @@ class OAuth:
             "client_id": self.client_id,
         }
         
-        # Add redirect URI
-        redirect_uri = logout_options.get("post_logout_redirect_uri", self.redirect_uri)
+        redirect_uri = (
+            logout_options.get("post_logout_redirect_uri")
+            or os.getenv("KINDE_POST_LOGOUT_REDIRECT_URI")
+            or self.redirect_uri
+        )
         if redirect_uri:
+            # Kinde's logout endpoint reads `redirect`; `redirect_uri` is kept for compatibility
+            params["redirect"] = redirect_uri
             params["redirect_uri"] = redirect_uri
         
         # Add state if provided
@@ -909,22 +932,34 @@ class OAuth:
             KindeCallbackError: The redirect carried any other ``error``.
             KindeLoginException: The state is missing or doesn't match.
         """
+        # An error redirect is answered first. Its state is validated there, and
+        # the pending request is consumed, before anything is raised.
         if error:
             self._raise_callback_error(error, error_description, state)
 
-        # Verify state if provided
-        if state:
-            stored_state = self._session_manager.storage_manager.get("user:state")
-            self._logger.warning(f"stored_state: {stored_state}, state: {state}")
-            if not stored_state or state != stored_state.get("value"):
-                self._logger.error(f"State mismatch: received {state}, stored {stored_state}")
-                raise KindeLoginException("Invalid state parameter")
-        
-        # The nonce sent with this login. It is single-use: consumed here, so
-        # it can't be replayed even if the rest of the flow fails.
-        stored_nonce = self._session_manager.storage_manager.get("user:nonce")
+        storage = self._session_manager.storage_manager
+
+        # Verify state. A callback is only accepted for a login started by this
+        # SDK in this session: a state must have been stored, and the callback
+        # must present the same value. Missing state is rejected, not skipped.
+        stored_state = storage.get("user:state")
+        expected_state = stored_state.get("value") if stored_state else None
+        if not expected_state or state != expected_state:
+            self._logger.error("State mismatch in OAuth callback")
+            raise KindeLoginException("Invalid state parameter")
+
+        # Every SDK-started login stores a nonce. Without it the ID token can't be
+        # bound to this login, so reject before the code is redeemed.
+        stored_nonce = storage.get("user:nonce")
         expected_nonce = stored_nonce.get("value") if stored_nonce else None
-        self._session_manager.storage_manager.delete("user:nonce")
+        if not expected_nonce:
+            self._logger.error("No nonce stored for OAuth callback")
+            raise KindeLoginException("Missing nonce for this login")
+
+        # State and nonce are single-use: consume them once they have been
+        # validated, so they can't be replayed even if the rest of the flow fails.
+        storage.delete("user:state")
+        storage.delete("user:nonce")
 
         # Get code verifier for PKCE
         code_verifier = None
@@ -942,14 +977,20 @@ class OAuth:
             self._logger.error(f"Token exchange failed: {str(e)}")
             raise KindeTokenException(f"Failed to exchange code for tokens: {str(e)}") from e
 
+        # A response without an ID token is rejected: otherwise a swapped code
+        # from an authorization request without `openid` would skip the checks below.
+        id_token = token_data.get("id_token")
+        if not id_token:
+            self._logger.error("Token response has no ID token")
+            raise KindeLoginException("Missing ID token")
+
         # The ID token's acr and auth_time decide has_authentication_context().
         # Before it is stored, check it was issued to this client, for this login.
-        self._validate_id_token(token_data.get("id_token"), expected_nonce)
+        self._validate_id_token(id_token, expected_nonce)
         
         # Store tokens
         user_info = {
             "client_id": self.client_id,
-            "client_secret": self.client_secret,
             "token_url": self.token_url,
             "redirect_uri": self.redirect_uri,
         }
@@ -974,13 +1015,9 @@ class OAuth:
             logger=self._logger
         )
         
-        # Clean up state
-        if state:
-            self._session_manager.storage_manager.delete("user:state")
-        
         # Clean up the pending step-up request, if any
         self._session_manager.storage_manager.delete("user:step_up")
-        
+
         return {
             "tokens": token_data,
             "user": user_details
@@ -995,8 +1032,8 @@ class OAuth:
         and issuer to be checked, and the nonce to match the one that was sent
         with the authorization request.
 
-        A response without an ID token has nothing to check. The
-        authentication context then comes from the access token alone.
+        handle_redirect() rejects a response without an ID token before calling
+        this, so a missing token is only tolerated for other callers.
 
         Raises:
             KindeLoginException: If the token is malformed or expired, was
@@ -1097,12 +1134,10 @@ class OAuth:
         if code_verifier:
             data["code_verifier"] = code_verifier
         
-        self._logger.debug(f"[Exchange code for tokens] [{self.token_url}] [{data}]")
-
-        response = requests.post(self.token_url, data=data)
-        self._logger.debug(f"[Exchange code for tokens] [{response.status_code}] [{response.text}]")
+        response = requests.post(self.token_url, data=data, timeout=REQUEST_TIMEOUT)
+        self._logger.debug(f"[Exchange code for tokens] [{response.status_code}]")
         if response.status_code != 200:
-            raise KindeTokenException(f"Token exchange failed: {response.text}")
+            raise KindeTokenException(_describe_token_error(response))
         
         return response.json()
 

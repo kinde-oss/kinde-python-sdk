@@ -2,8 +2,10 @@ import time
 import requests
 import threading
 import logging
-from typing import Any, Dict, Optional
+from typing import Any, Callable, Dict, Optional
 import jwt
+
+from kinde_sdk.core.helpers import REQUEST_TIMEOUT
 
 class TokenManager:
     _instances = {}
@@ -40,7 +42,7 @@ class TokenManager:
         self.force_api = False  # Initialize force_api setting
         # Called after a refresh or a code exchange stores new tokens, so the
         # session that owns this token manager can persist them
-        self.on_tokens_changed = None
+        self.on_tokens_changed: Optional[Callable[[bool], None]] = None
         # Revision of these tokens in the stored session, kept by UserSession
         self.revision = None
         self.initialized = True
@@ -131,7 +133,7 @@ class TokenManager:
         if code_verifier:
             data["code_verifier"] = code_verifier
             
-        response = requests.post(self.token_url, data=data)
+        response = requests.post(self.token_url, data=data, timeout=REQUEST_TIMEOUT)
         response.raise_for_status()
         token_data = response.json()
         
@@ -196,7 +198,7 @@ class TokenManager:
             if self.client_secret:
                 data["client_secret"] = self.client_secret
 
-            response = requests.post(self.token_url, data=data)
+            response = requests.post(self.token_url, data=data, timeout=REQUEST_TIMEOUT)
             response.raise_for_status()
             token_data = response.json()
 
@@ -267,7 +269,7 @@ class TokenManager:
             data["client_secret"] = self.client_secret
             
         try:
-            response = requests.post(revoke_url, data=data)
+            response = requests.post(revoke_url, data=data, timeout=REQUEST_TIMEOUT)
             response.raise_for_status()
         except Exception:
             pass  # Best effort revocation

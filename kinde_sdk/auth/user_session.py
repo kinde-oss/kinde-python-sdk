@@ -66,21 +66,34 @@ class UserSession:
 
             # The manager may already exist (one per user), so give it the secret if it
             # has none, but keep a secret it already has
-            token_manager = self.user_sessions[user_id]["token_manager"]
+            session = self.user_sessions[user_id]
+            token_manager = session["token_manager"]
             if not token_manager.client_secret and client_secret:
                 token_manager.client_secret = client_secret
 
-            # Set the tokens and save them as a new authorization. The token
-            # manager's lock is held across both, so its tokens and their
-            # revision always change together (see _sync_with_storage).
-            with token_manager.lock:
-                if replace_tokens:
-                    token_manager.set_tokens(token_data, replace=True)
-                else:
-                    token_manager.set_tokens(token_data)
+        # Set the tokens and save them as a new authorization. The token
+        # manager's lock is held across both, so its tokens and their
+        # revision always change together (see _sync_with_storage).
+        #
+        # self.lock is released first: the token manager's lock can be held
+        # for a whole refresh, and waiting for it under self.lock would hold
+        # up every other user's requests. Nothing waits for a token manager's
+        # lock while holding self.lock; self.lock is only taken inside it.
+        with token_manager.lock:
+            with self.lock:
+                # A logout may have removed the session while this waited.
+                # This sign-in comes after it, so the session is put back.
+                current = self.user_sessions.get(user_id)
+                if current is None or current.get("token_manager") is not token_manager:
+                    self.user_sessions[user_id] = session
 
-                self._commit_token_change(user_id, refreshed=False)
-    
+            if replace_tokens:
+                token_manager.set_tokens(token_data, replace=True)
+            else:
+                token_manager.set_tokens(token_data)
+
+            self._commit_token_change(user_id, refreshed=False)
+
     def _save_to_storage(self, user_id: str):
         """Save session data to storage, under the revision its tokens have now."""
         session_data = self.user_sessions.get(user_id)
@@ -394,19 +407,29 @@ class UserSession:
             
             token_manager = self.user_sessions.get(user_id, {}).get("token_manager")
 
-            # Saves run under the token manager's lock. Holding it until the
-            # session is gone from memory and storage means a save already
-            # under way finishes first, and one that starts later finds no
-            # session and writes nothing: logout can't be undone by a save.
-            with (token_manager.lock if token_manager else contextlib.nullcontext()):
+        # Saves run under the token manager's lock. Holding it until the
+        # session is gone from memory and storage means a save already under
+        # way finishes first, and one that starts later finds no session and
+        # writes nothing: logout can't be undone by a save.
+        #
+        # self.lock is released while waiting for it (see set_user_data): a
+        # refresh in flight for this user must not hold up other users.
+        with (token_manager.lock if token_manager else contextlib.nullcontext()):
+            if token_manager:
+                # Another logout may have finished while this one waited
+                current = self.user_sessions.get(user_id)
+                if current is None or current.get("token_manager") is not token_manager:
+                    return
+
                 # Revoke token if possible
-                if token_manager:
-                    try:
-                        token_manager.revoke_token()
-                    except Exception:
-                        pass  # Best effort
-                    # Nothing of a logged-out session is saved again later
-                    token_manager.unsaved = False
+                try:
+                    token_manager.revoke_token()
+                except Exception:
+                    pass  # Best effort
+                # Nothing of a logged-out session is saved again later
+                token_manager.unsaved = False
+
+            with self.lock:
                 self._unreconciled.discard(user_id)
 
                 # Delete from memory

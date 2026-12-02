@@ -526,28 +526,35 @@ class TestUserSession(unittest.TestCase):
 
         with patch('requests.post'):
             self.user_session.logout(self.user_id)
-        self.storage_dict.pop(self.user_id, None)
 
         self.assertIsNone(self.user_session.get_token_manager(self.user_id))
         self.assertNotIn(self.user_id, self.storage_dict)
         self.assertIs(token_manager.unsaved, False)
 
+    def _pause_next_save(self):
+        """Make the next save stop inside the storage write, holding the token manager's lock."""
+        writing, release = threading.Event(), threading.Event()
+        working_save = self.mock_storage_manager.setItems.side_effect
+
+        def paused_save(key, value):
+            self.mock_storage_manager.setItems.side_effect = working_save
+            writing.set()
+            release.wait(5)
+            working_save(key, value)
+
+        self.mock_storage_manager.setItems.side_effect = paused_save
+        return writing, release
+
     def test_logout_waits_for_a_save_in_progress(self):
         """Test that logout can't run in the middle of a save, which would write the session back"""
         token_manager = self._sign_in()
-        holding, release = threading.Event(), threading.Event()
+        writing, release = self._pause_next_save()
 
-        def save_in_progress():
-            # Saves hold the token manager's lock from reading the tokens to writing them
-            with token_manager.lock:
-                holding.set()
-                release.wait(5)
-
-        saver = threading.Thread(target=save_in_progress)
-        saver.start()
-        self.assertTrue(holding.wait(5))
-        with patch('requests.post'):
-            logout = threading.Thread(target=self.user_session.logout, args=(self.user_id,))
+        saver = threading.Thread(target=self._refresh, args=(token_manager,))
+        logout = threading.Thread(target=self.user_session.logout, args=(self.user_id,))
+        with patch('kinde_sdk.auth.token_manager.TokenManager.revoke_token'):
+            saver.start()
+            self.assertTrue(writing.wait(5))
             logout.start()
             logout.join(0.3)
             try:
@@ -556,15 +563,98 @@ class TestUserSession(unittest.TestCase):
                 self.assertIn(self.user_id, self.user_session.user_sessions)
             finally:
                 release.set()
-                saver.join()
+                saver.join(5)
                 logout.join(5)
 
         self.assertFalse(logout.is_alive())
         self.assertNotIn(self.user_id, self.user_session.user_sessions)
+        # The save finished first, and the logout then cleared what it wrote
+        self.assertNotIn(self.user_id, self.storage_dict)
         # A save that starts after the logout writes nothing
-        self.storage_dict.pop(self.user_id, None)
         self.user_session._save_to_storage(self.user_id)
         self.assertNotIn(self.user_id, self.storage_dict)
+
+    def test_logout_waiting_for_a_save_does_not_hold_up_other_users(self):
+        """Test that a logout waiting for one user's token manager leaves the session lock free"""
+        token_manager = self._sign_in()
+        writing, release = self._pause_next_save()
+
+        saver = threading.Thread(target=self._refresh, args=(token_manager,))
+        logout = threading.Thread(target=self.user_session.logout, args=(self.user_id,))
+        other_user = threading.Thread(target=self.user_session.get_user_data, args=("another_user",))
+        with patch('kinde_sdk.auth.token_manager.TokenManager.revoke_token'):
+            saver.start()
+            self.assertTrue(writing.wait(5))
+            logout.start()
+            logout.join(0.3)
+            try:
+                self.assertTrue(logout.is_alive())
+                other_user.start()
+                other_user.join(2)
+                self.assertFalse(other_user.is_alive())
+            finally:
+                release.set()
+                saver.join(5)
+                logout.join(5)
+                other_user.join(5)
+
+        self.assertFalse(logout.is_alive())
+
+    def test_sign_in_waiting_for_a_save_does_not_hold_up_other_users(self):
+        """Test that a sign-in waiting for the user's token manager leaves the session lock free"""
+        token_manager = self._sign_in()
+        writing, release = self._pause_next_save()
+        new_tokens = {"access_token": "second_sign_in", "expires_in": 3600}
+
+        saver = threading.Thread(target=self._refresh, args=(token_manager,))
+        sign_in = threading.Thread(
+            target=self.user_session.set_user_data,
+            args=(self.user_id, self.user_info, new_tokens),
+            kwargs={"replace_tokens": True},
+        )
+        other_user = threading.Thread(target=self.user_session.get_user_data, args=("another_user",))
+        saver.start()
+        self.assertTrue(writing.wait(5))
+        sign_in.start()
+        sign_in.join(0.3)
+        try:
+            self.assertTrue(sign_in.is_alive())
+            other_user.start()
+            other_user.join(2)
+            self.assertFalse(other_user.is_alive())
+        finally:
+            release.set()
+            saver.join(5)
+            sign_in.join(5)
+            other_user.join(5)
+
+        self.assertFalse(sign_in.is_alive())
+        # The sign-in came after the refresh and replaced its tokens
+        self.assertEqual(self.storage_dict[self.user_id]["tokens"]["access_token"], "second_sign_in")
+        self.assertNotIn("refresh_token", self.storage_dict[self.user_id]["tokens"])
+
+    def test_sign_in_after_a_logout_that_ran_while_it_waited_is_kept(self):
+        """Test that a sign-in isn't lost when a logout removes the session before its tokens are set"""
+        token_manager = self._sign_in()
+        new_tokens = {"access_token": "second_sign_in", "expires_in": 3600}
+
+        with token_manager.lock:
+            sign_in = threading.Thread(
+                target=self.user_session.set_user_data,
+                args=(self.user_id, self.user_info, new_tokens),
+                kwargs={"replace_tokens": True},
+            )
+            sign_in.start()
+            sign_in.join(0.3)
+            self.assertTrue(sign_in.is_alive())
+            # The session goes while the sign-in waits for the token manager
+            del self.user_session.user_sessions[self.user_id]
+            del self.storage_dict[self.user_id]
+        sign_in.join(5)
+
+        self.assertFalse(sign_in.is_alive())
+        self.assertIn(self.user_id, self.user_session.user_sessions)
+        self.assertEqual(self.storage_dict[self.user_id]["tokens"]["access_token"], "second_sign_in")
 
     def test_stored_tokens_are_a_copy_of_the_cached_ones(self):
         """Test that changing the cached tokens doesn't change the stored record"""

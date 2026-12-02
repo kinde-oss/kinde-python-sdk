@@ -545,6 +545,30 @@ class TestUserSession(unittest.TestCase):
         self.mock_storage_manager.setItems.side_effect = paused_save
         return writing, release
 
+    def _signal_when_waiting(self, token_manager, thread):
+        """Return an event that is set when ``thread`` goes to take the token manager's lock."""
+        lock, waiting = token_manager.lock, threading.Event()
+
+        class WatchedLock:
+            def acquire(self, *args, **kwargs):
+                if threading.current_thread() is thread:
+                    waiting.set()
+                return lock.acquire(*args, **kwargs)
+
+            def release(self):
+                lock.release()
+
+            def __enter__(self):
+                self.acquire()
+                return self
+
+            def __exit__(self, *exc):
+                self.release()
+
+        token_manager.lock = WatchedLock()
+        self.addCleanup(setattr, token_manager, "lock", lock)
+        return waiting
+
     def test_logout_waits_for_a_save_in_progress(self):
         """Test that logout can't run in the middle of a save, which would write the session back"""
         token_manager = self._sign_in()
@@ -552,13 +576,15 @@ class TestUserSession(unittest.TestCase):
 
         saver = threading.Thread(target=self._refresh, args=(token_manager,))
         logout = threading.Thread(target=self.user_session.logout, args=(self.user_id,))
+        waiting = self._signal_when_waiting(token_manager, logout)
         with patch('kinde_sdk.auth.token_manager.TokenManager.revoke_token'):
             saver.start()
             self.assertTrue(writing.wait(5))
             logout.start()
-            logout.join(0.3)
             try:
-                # Still waiting: nothing has been removed yet
+                # Logout has reached the lock the save holds: nothing is removed yet
+                self.assertTrue(waiting.wait(5))
+                logout.join(0.2)
                 self.assertTrue(logout.is_alive())
                 self.assertIn(self.user_id, self.user_session.user_sessions)
             finally:
@@ -574,6 +600,24 @@ class TestUserSession(unittest.TestCase):
         self.user_session._save_to_storage(self.user_id)
         self.assertNotIn(self.user_id, self.storage_dict)
 
+    def _assert_other_users_are_not_held_up(self, token_manager, waiter, release):
+        """While ``waiter`` waits for the token manager's lock, another user's lookup must return."""
+        waiting = self._signal_when_waiting(token_manager, waiter)
+        other_user = threading.Thread(target=self.user_session.get_user_data, args=("another_user",))
+        waiter.start()
+        try:
+            self.assertTrue(waiting.wait(5))
+            other_user.start()
+            other_user.join(2)
+            self.assertFalse(other_user.is_alive())
+            self.assertTrue(waiter.is_alive())
+        finally:
+            release.set()
+            waiter.join(5)
+            if other_user.ident is not None:
+                other_user.join(5)
+        self.assertFalse(waiter.is_alive())
+
     def test_logout_waiting_for_a_save_does_not_hold_up_other_users(self):
         """Test that a logout waiting for one user's token manager leaves the session lock free"""
         token_manager = self._sign_in()
@@ -581,24 +625,14 @@ class TestUserSession(unittest.TestCase):
 
         saver = threading.Thread(target=self._refresh, args=(token_manager,))
         logout = threading.Thread(target=self.user_session.logout, args=(self.user_id,))
-        other_user = threading.Thread(target=self.user_session.get_user_data, args=("another_user",))
         with patch('kinde_sdk.auth.token_manager.TokenManager.revoke_token'):
             saver.start()
-            self.assertTrue(writing.wait(5))
-            logout.start()
-            logout.join(0.3)
             try:
-                self.assertTrue(logout.is_alive())
-                other_user.start()
-                other_user.join(2)
-                self.assertFalse(other_user.is_alive())
+                self.assertTrue(writing.wait(5))
+                self._assert_other_users_are_not_held_up(token_manager, logout, release)
             finally:
                 release.set()
                 saver.join(5)
-                logout.join(5)
-                other_user.join(5)
-
-        self.assertFalse(logout.is_alive())
 
     def test_sign_in_waiting_for_a_save_does_not_hold_up_other_users(self):
         """Test that a sign-in waiting for the user's token manager leaves the session lock free"""
@@ -612,23 +646,14 @@ class TestUserSession(unittest.TestCase):
             args=(self.user_id, self.user_info, new_tokens),
             kwargs={"replace_tokens": True},
         )
-        other_user = threading.Thread(target=self.user_session.get_user_data, args=("another_user",))
         saver.start()
-        self.assertTrue(writing.wait(5))
-        sign_in.start()
-        sign_in.join(0.3)
         try:
-            self.assertTrue(sign_in.is_alive())
-            other_user.start()
-            other_user.join(2)
-            self.assertFalse(other_user.is_alive())
+            self.assertTrue(writing.wait(5))
+            self._assert_other_users_are_not_held_up(token_manager, sign_in, release)
         finally:
             release.set()
             saver.join(5)
-            sign_in.join(5)
-            other_user.join(5)
 
-        self.assertFalse(sign_in.is_alive())
         # The sign-in came after the refresh and replaced its tokens
         self.assertEqual(self.storage_dict[self.user_id]["tokens"]["access_token"], "second_sign_in")
         self.assertNotIn("refresh_token", self.storage_dict[self.user_id]["tokens"])
@@ -637,24 +662,79 @@ class TestUserSession(unittest.TestCase):
         """Test that a sign-in isn't lost when a logout removes the session before its tokens are set"""
         token_manager = self._sign_in()
         new_tokens = {"access_token": "second_sign_in", "expires_in": 3600}
+        sign_in = threading.Thread(
+            target=self.user_session.set_user_data,
+            args=(self.user_id, self.user_info, new_tokens),
+            kwargs={"replace_tokens": True},
+        )
+        waiting = self._signal_when_waiting(token_manager, sign_in)
 
         with token_manager.lock:
-            sign_in = threading.Thread(
-                target=self.user_session.set_user_data,
-                args=(self.user_id, self.user_info, new_tokens),
-                kwargs={"replace_tokens": True},
-            )
             sign_in.start()
-            sign_in.join(0.3)
-            self.assertTrue(sign_in.is_alive())
-            # The session goes while the sign-in waits for the token manager
-            del self.user_session.user_sessions[self.user_id]
-            del self.storage_dict[self.user_id]
+            try:
+                # The sign-in has found the session and is waiting to set its tokens
+                self.assertTrue(waiting.wait(5))
+                # The session goes meanwhile
+                del self.user_session.user_sessions[self.user_id]
+                del self.storage_dict[self.user_id]
+            except BaseException:
+                self.user_session.user_sessions.pop(self.user_id, None)
+                raise
         sign_in.join(5)
 
         self.assertFalse(sign_in.is_alive())
         self.assertIn(self.user_id, self.user_session.user_sessions)
         self.assertEqual(self.storage_dict[self.user_id]["tokens"]["access_token"], "second_sign_in")
+
+    def test_cleanup_leaves_a_session_that_is_receiving_its_tokens(self):
+        """Test that expiry cleanup doesn't remove a session in the middle of a sign-in"""
+        token_manager = self._sign_in()
+        # As on a first sign-in, between registering the session and setting its tokens
+        token_manager.tokens = {}
+
+        with token_manager.lock:
+            cleanup = threading.Thread(target=self.user_session.cleanup_expired_sessions)
+            cleanup.start()
+            cleanup.join(5)
+            # It neither waited for the token manager nor removed the session
+            self.assertFalse(cleanup.is_alive())
+            self.assertIn(self.user_id, self.user_session.user_sessions)
+            self.assertIn(self.user_id, self.storage_dict)
+
+        # Still without tokens once the token manager is free: removed
+        self.user_session.cleanup_expired_sessions()
+        self.assertNotIn(self.user_id, self.user_session.user_sessions)
+        self.assertNotIn(self.user_id, self.storage_dict)
+
+    def test_adopted_tokens_are_not_saved_again_when_their_record_goes(self):
+        """Test that a failed save is forgotten once another process's tokens replace the unsaved ones"""
+        token_manager = self._sign_in()
+
+        def failing_save(key, value):
+            raise OSError("session store is down")
+
+        working_save = self.mock_storage_manager.setItems.side_effect
+        self.mock_storage_manager.setItems.side_effect = failing_save
+        with self.assertLogs(level="WARNING"):
+            self._refresh(token_manager)
+        self.mock_storage_manager.setItems.side_effect = working_save
+        self.assertIs(token_manager.unsaved, True)
+
+        # Another process stores a later authorization, which is adopted
+        stored = self.storage_dict[self.user_id]
+        self.storage_dict[self.user_id] = {
+            **stored,
+            "tokens": {"access_token": "step_up_access_token", "expires_at": time.time() + 3600},
+            "revision": [token_manager.revision[0] + 1, 0, time.time()],
+        }
+        self.user_session.get_token_manager(self.user_id)
+        self.assertEqual(token_manager.tokens["access_token"], "step_up_access_token")
+        self.assertIs(token_manager.unsaved, False)
+
+        # That record is then removed. The adopted tokens don't recreate it.
+        del self.storage_dict[self.user_id]
+        self.user_session.get_token_manager(self.user_id)
+        self.assertNotIn(self.user_id, self.storage_dict)
 
     def test_stored_tokens_are_a_copy_of_the_cached_ones(self):
         """Test that changing the cached tokens doesn't change the stored record"""

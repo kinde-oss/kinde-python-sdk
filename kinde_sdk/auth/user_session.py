@@ -156,8 +156,7 @@ class UserSession:
 
             if refreshed:
                 if stored > cached:
-                    token_manager.tokens = dict(stored_session["tokens"])
-                    token_manager.revision = stored
+                    self._adopt_stored(token_manager, stored_session["tokens"], stored)
                     return
                 token_manager.revision = (cached[0], cached[1] + 1, time.time())
             else:
@@ -167,6 +166,19 @@ class UserSession:
             # repeats it, including when the stored session has gone by then.
             token_manager.unsaved = True
             self._save_to_storage(user_id)
+
+    @staticmethod
+    def _adopt_stored(token_manager: TokenManager, tokens: Dict[str, Any], revision: tuple):
+        """
+        Replace the cached tokens with a stored copy. Call this under the
+        token manager's lock.
+        """
+        token_manager.tokens = dict(tokens)
+        token_manager.revision = revision
+        # "Unsaved" described the tokens this replaces. The adopted ones are
+        # in storage already, and must not be written back if their record
+        # is later removed.
+        token_manager.unsaved = False
 
     @staticmethod
     def _as_revision(value: Any) -> Optional[tuple]:
@@ -248,14 +260,12 @@ class UserSession:
             cached_revision = self._as_revision(getattr(token_manager, "revision", None))
             if not token_manager.tokens:
                 # Nothing cached (the cold load couldn't take the lock): adopt
-                token_manager.tokens = dict(stored_session["tokens"])
-                token_manager.revision = stored_revision
+                self._adopt_stored(token_manager, stored_session["tokens"], stored_revision)
             elif cached_revision is None:
                 # Nothing to compare with yet: keep the cached tokens
                 token_manager.revision = stored_revision
             elif stored_revision > cached_revision:
-                token_manager.tokens = dict(stored_session["tokens"])
-                token_manager.revision = stored_revision
+                self._adopt_stored(token_manager, stored_session["tokens"], stored_revision)
             elif stored_revision < cached_revision:
                 self._save_to_storage(user_id)
 
@@ -320,8 +330,7 @@ class UserSession:
                 # Equal revisions keep the cached tokens: they may hold a
                 # change that hasn't been saved yet
                 if cached_revision is None or not token_manager.tokens or stored_revision > cached_revision:
-                    token_manager.tokens = dict(tokens)
-                    token_manager.revision = stored_revision
+                    self._adopt_stored(token_manager, tokens, stored_revision)
             finally:
                 token_manager.lock.release()
         else:
@@ -443,24 +452,27 @@ class UserSession:
         """Remove expired sessions from memory and storage."""
         with self.lock:
             current_time = time.time()
-            expired_users = []
-            
-            # Check all in-memory sessions
-            for user_id, session in self.user_sessions.items():
+
+            for user_id, session in list(self.user_sessions.items()):
                 token_manager = session.get("token_manager")
-                if not token_manager:
-                    expired_users.append(user_id)
-                    continue
-                    
-                tokens = token_manager.tokens
-                if not tokens or tokens.get("expires_at", 0) < current_time:
-                    # If there's a refresh token, we can keep the session
-                    if "refresh_token" not in tokens:
-                        expired_users.append(user_id)
-            
-            # Remove expired sessions
-            for user_id in expired_users:
-                if user_id in self.user_sessions:
+                if token_manager is None:
                     del self.user_sessions[user_id]
-                # self.storage.delete(user_id)
-                self.storage_manager.delete(user_id)
+                    self.storage_manager.delete(user_id)
+                    continue
+
+                # A busy token manager is being refreshed or is receiving the
+                # tokens of a sign-in, so its session is left for the next
+                # cleanup. Not waited for, as this runs under self.lock (see
+                # _load_from_storage). Held while the session is removed, so
+                # that a sign-in can't be setting its tokens meanwhile.
+                if not token_manager.lock.acquire(blocking=False):
+                    continue
+                try:
+                    tokens = token_manager.tokens
+                    expired = not tokens or tokens.get("expires_at", 0) < current_time
+                    # If there's a refresh token, we can keep the session
+                    if expired and "refresh_token" not in tokens:
+                        del self.user_sessions[user_id]
+                        self.storage_manager.delete(user_id)
+                finally:
+                    token_manager.lock.release()

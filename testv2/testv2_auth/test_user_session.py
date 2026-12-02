@@ -539,7 +539,8 @@ class TestUserSession(unittest.TestCase):
         def paused_save(key, value):
             self.mock_storage_manager.setItems.side_effect = working_save
             writing.set()
-            release.wait(5)
+            # Longer than any wait in the tests, which always release it
+            release.wait(30)
             working_save(key, value)
 
         self.mock_storage_manager.setItems.side_effect = paused_save
@@ -669,18 +670,17 @@ class TestUserSession(unittest.TestCase):
         )
         waiting = self._signal_when_waiting(token_manager, sign_in)
 
-        with token_manager.lock:
-            sign_in.start()
-            try:
+        try:
+            with token_manager.lock:
+                sign_in.start()
                 # The sign-in has found the session and is waiting to set its tokens
                 self.assertTrue(waiting.wait(5))
                 # The session goes meanwhile
                 del self.user_session.user_sessions[self.user_id]
                 del self.storage_dict[self.user_id]
-            except BaseException:
-                self.user_session.user_sessions.pop(self.user_id, None)
-                raise
-        sign_in.join(5)
+        finally:
+            # After the lock is released, so the sign-in can finish
+            sign_in.join(5)
 
         self.assertFalse(sign_in.is_alive())
         self.assertIn(self.user_id, self.user_session.user_sessions)
@@ -689,8 +689,10 @@ class TestUserSession(unittest.TestCase):
     def test_cleanup_leaves_a_session_that_is_receiving_its_tokens(self):
         """Test that expiry cleanup doesn't remove a session in the middle of a sign-in"""
         token_manager = self._sign_in()
-        # As on a first sign-in, between registering the session and setting its tokens
+        # As on a first sign-in, between registering the session and setting
+        # its tokens: nothing cached and nothing stored yet
         token_manager.tokens = {}
+        del self.storage_dict[self.user_id]
 
         with token_manager.lock:
             cleanup = threading.Thread(target=self.user_session.cleanup_expired_sessions)
@@ -699,9 +701,45 @@ class TestUserSession(unittest.TestCase):
             # It neither waited for the token manager nor removed the session
             self.assertFalse(cleanup.is_alive())
             self.assertIn(self.user_id, self.user_session.user_sessions)
-            self.assertIn(self.user_id, self.storage_dict)
 
         # Still without tokens once the token manager is free: removed
+        self.user_session.cleanup_expired_sessions()
+        self.assertNotIn(self.user_id, self.user_session.user_sessions)
+
+    def test_cleanup_keeps_a_later_authorization_stored_by_another_process(self):
+        """Test that cleanup doesn't delete a stored sign-in for the expired tokens cached here"""
+        token_manager = self._sign_in()
+        token_manager.tokens.pop("refresh_token")
+        token_manager.tokens["expires_at"] = time.time() - 100
+
+        # Another process stores a later sign-in
+        self.storage_dict[self.user_id] = {
+            **self.storage_dict[self.user_id],
+            "tokens": {"access_token": "later_access_token", "expires_at": time.time() + 3600},
+            "revision": [token_manager.revision[0] + 1, 0, time.time()],
+        }
+
+        self.user_session.cleanup_expired_sessions()
+
+        self.assertEqual(self.storage_dict[self.user_id]["tokens"]["access_token"], "later_access_token")
+        self.assertIn(self.user_id, self.user_session.user_sessions)
+        self.assertEqual(token_manager.tokens["access_token"], "later_access_token")
+
+    def test_cleanup_leaves_a_session_it_cannot_compare_with_storage(self):
+        """Test that cleanup removes nothing while the session store can't be read"""
+        token_manager = self._sign_in()
+        token_manager.tokens.pop("refresh_token")
+        token_manager.tokens["expires_at"] = time.time() - 100
+
+        working_get = self.mock_storage_manager.get.side_effect
+        self.mock_storage_manager.get.side_effect = OSError("session store is down")
+        self.user_session.cleanup_expired_sessions()
+        self.mock_storage_manager.get.side_effect = working_get
+
+        self.assertIn(self.user_id, self.user_session.user_sessions)
+        self.assertIn(self.user_id, self.storage_dict)
+
+        # Readable again, and still expired: removed
         self.user_session.cleanup_expired_sessions()
         self.assertNotIn(self.user_id, self.user_session.user_sessions)
         self.assertNotIn(self.user_id, self.storage_dict)

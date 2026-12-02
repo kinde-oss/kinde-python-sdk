@@ -925,6 +925,11 @@ class TestHasAuthenticationContext:
             has_authentication_context(context, acr=required_acr, now=NOW) is expected
         )
 
+    @pytest.mark.parametrize("auth_time", [float("inf"), float("-inf"), float("nan")])
+    def test_max_age_with_a_non_finite_auth_time_does_not_meet(self, auth_time):
+        context = {"acr": "mfa", "amr": [], "auth_time": auth_time}
+        assert has_authentication_context(context, max_age=300, now=NOW) is False
+
     @pytest.mark.parametrize("token_acr", [None, "mfa", "phr"])
     def test_max_age_with_missing_auth_time_does_not_meet(self, token_acr):
         context = {"acr": token_acr, "amr": [], "auth_time": None}

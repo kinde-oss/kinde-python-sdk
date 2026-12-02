@@ -416,7 +416,7 @@ class TestFastAPICallbackErrors:
         response = site.client.get("/callback", params=params)
 
         assert response.status_code == 400
-        assert "Invalid state parameter" in response.text
+        assert "invalid or expired login request" in response.text
         assert "<script>" not in response.text
         assert seen == []
         assert_not_sent_anywhere(response)

@@ -14,6 +14,7 @@ Kinde's behaviour that this module encodes:
   bug, so invalid values are rejected here before anything is sent.
 """
 
+import math
 import re
 import time
 from enum import Enum
@@ -203,6 +204,8 @@ def _claim_amr(claims: Mapping) -> Optional[List[str]]:
 def _claim_auth_time(claims: Mapping) -> Optional[int]:
     auth_time = claims.get("auth_time")
     if isinstance(auth_time, bool) or not isinstance(auth_time, (int, float)):
+        return None
+    if isinstance(auth_time, float) and not math.isfinite(auth_time):
         return None
     return int(auth_time)
 

@@ -308,8 +308,13 @@ class FlaskFramework(FrameworkInterface):
                     # with a wrong state leaves it for the genuine one.
                     session.pop('post_login_redirect_url', None)
                     raise
+                except KindeLoginException:
+                    logger.warning("OAuth error callback rejected")
+                    return "Authentication failed: invalid or expired login request", 400
                 except Exception as e:
-                    return f"Authentication failed: {str(e)}", 400
+                    # Logged by type only, and never returned to the browser
+                    logger.error("OAuth error callback failed: %s", type(e).__name__)
+                    return "Authentication failed", 400
                 return "Authentication failed", 400
 
             # Read the return location, and drop it only once the callback has

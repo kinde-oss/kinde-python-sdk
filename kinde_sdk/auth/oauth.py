@@ -279,6 +279,13 @@ class OAuth:
             self.logout_url = f"{self.host}/logout"
             self.userinfo_url = f"{self.host}/oauth2/userinfo"
 
+    def _apply_openid_endpoints(self, config: Dict[str, Any]) -> None:
+        """Use the endpoints of a discovery document, or the defaults for any it omits."""
+        self.auth_url = config.get("authorization_endpoint", f"{self.host}/oauth2/auth")
+        self.token_url = config.get("token_endpoint", f"{self.host}/oauth2/token")
+        self.logout_url = config.get("end_session_endpoint", f"{self.host}/logout")
+        self.userinfo_url = config.get("userinfo_endpoint", f"{self.host}/oauth2/userinfo")
+
     def _fetch_openid_configuration(self):
         """
         Fetch OpenID Configuration and update endpoints accordingly.
@@ -299,10 +306,7 @@ class OAuth:
                 self._openid_configuration = config
             
             # Update endpoints with the values from the configuration
-            self.auth_url = config.get("authorization_endpoint", f"{self.host}/oauth2/auth")
-            self.token_url = config.get("token_endpoint", f"{self.host}/oauth2/token")
-            self.logout_url = config.get("end_session_endpoint", f"{self.host}/logout")
-            self.userinfo_url = config.get("userinfo_endpoint", f"{self.host}/oauth2/userinfo")
+            self._apply_openid_endpoints(config)
             
         else:
             self.auth_url = f"{self.host}/oauth2/auth"
@@ -768,6 +772,9 @@ class OAuth:
                 if response.status_code == 200:
                     config = response.json()
                     if isinstance(config, dict):
+                        # Endpoints first: once the document is published,
+                        # step_up() builds its URL from them
+                        self._apply_openid_endpoints(config)
                         self._openid_configuration = config
                         return config
             except Exception as e:
@@ -1114,7 +1121,13 @@ class OAuth:
                 acr_values=pending.get("acr_values"),
                 max_age=pending.get("max_age"),
             )
-        raise KindeCallbackError(error_description, state, error=error)
+        raise KindeCallbackError(
+            error_description,
+            state,
+            error=error,
+            acr_values=pending.get("acr_values"),
+            max_age=pending.get("max_age"),
+        )
     
     async def exchange_code_for_tokens(self, code: str, code_verifier: Optional[str] = None) -> Dict[str, Any]:
         """

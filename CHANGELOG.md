@@ -46,7 +46,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Callbacks without a `state` parameter, and token responses without an ID token (e.g. custom
   scopes that omit `openid`), are now rejected.
 - **Auth**: The tokens from an authorization callback now replace the session's access, ID and
-  refresh tokens. Previously a refresh or ID token from an earlier sign-in was kept when the new
+  refresh tokens. Previously a refresh token from an earlier sign-in was kept when the new
   response had none.
 - **Auth**: `acr_values` and `max_age` inside `auth_params` are no longer sent when unset
   (`None` or empty). An invalid `max_age`, or an `acr_values` that is not a string or a list

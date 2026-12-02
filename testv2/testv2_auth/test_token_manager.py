@@ -476,6 +476,38 @@ class TestTokenManagerExtended(unittest.TestCase):
         self.assertNotIn("id_token", self.token_manager.tokens)
         self.assertEqual(self.token_manager.get_claims("id_token"), {})
 
+    def test_set_tokens_replace_keeps_the_old_tokens_when_the_response_is_invalid(self):
+        """Test that a response that can't be stored leaves the current tokens alone"""
+        self.token_manager.set_tokens({
+            "access_token": jwt.encode({"sub": "user123"}, "k" * 32, algorithm="HS256"),
+            "refresh_token": "first_refresh_token",
+            "expires_in": 3600
+        })
+        before = dict(self.token_manager.tokens)
+
+        with self.assertRaises(TypeError):
+            self.token_manager.set_tokens({"access_token": "new", "expires_in": None}, replace=True)
+
+        self.assertEqual(self.token_manager.tokens, before)
+
+    def test_refresh_checks_tokens_adopted_from_the_session(self):
+        """Test that expired tokens adopted during a refresh are not returned as valid"""
+        self.token_manager.set_tokens({"access_token": "old", "refresh_token": "old_refresh", "expires_in": -10})
+
+        def adopt_expired_tokens(refreshed):
+            # The session found a newer authorization in storage, already expired
+            self.token_manager.tokens = {"access_token": "adopted", "expires_at": time.time() - 5}
+
+        self.token_manager.on_tokens_changed = adopt_expired_tokens
+        with patch('requests.post') as mock_post:
+            mock_response = MagicMock()
+            mock_response.json.return_value = {"access_token": "refreshed", "expires_in": 3600}
+            mock_post.return_value = mock_response
+
+            with self.assertRaises(ValueError):
+                self.token_manager.get_access_token()
+            self.assertEqual(mock_post.call_count, 1)
+
 # Helper function to run async tests
 def asyncio_test(coro):
     """Run a coroutine in the event loop and return its result."""

@@ -490,6 +490,92 @@ class TestUserSession(unittest.TestCase):
         self.assertEqual(stored["tokens"]["access_token"], "refreshed_access_token")
         self.assertEqual(stored["tokens"]["refresh_token"], "rotated_refresh_token")
 
+    def test_unsaved_refresh_is_saved_again_when_the_stored_session_has_gone(self):
+        """Test that a failed save is repeated even if the stored record was evicted meanwhile"""
+        token_manager = self._sign_in()
+
+        def failing_save(key, value):
+            raise OSError("session store is down")
+
+        working_save = self.mock_storage_manager.setItems.side_effect
+        self.mock_storage_manager.setItems.side_effect = failing_save
+        with self.assertLogs(level="WARNING"):
+            self._refresh(token_manager)
+
+        # The record is evicted, then the store comes back
+        del self.storage_dict[self.user_id]
+        self.mock_storage_manager.setItems.side_effect = working_save
+        self.user_session.get_token_manager(self.user_id)
+
+        stored = self.storage_dict[self.user_id]
+        self.assertEqual(stored["tokens"]["refresh_token"], "rotated_refresh_token")
+        self.assertIs(token_manager.unsaved, False)
+
+    def test_logged_out_session_is_not_saved_again(self):
+        """Test that logging out drops a pending save instead of recreating the session"""
+        token_manager = self._sign_in()
+
+        def failing_save(key, value):
+            raise OSError("session store is down")
+
+        working_save = self.mock_storage_manager.setItems.side_effect
+        self.mock_storage_manager.setItems.side_effect = failing_save
+        with self.assertLogs(level="WARNING"):
+            self._refresh(token_manager)
+        self.mock_storage_manager.setItems.side_effect = working_save
+
+        with patch('requests.post'):
+            self.user_session.logout(self.user_id)
+        self.storage_dict.pop(self.user_id, None)
+
+        self.assertIsNone(self.user_session.get_token_manager(self.user_id))
+        self.assertNotIn(self.user_id, self.storage_dict)
+        self.assertIs(token_manager.unsaved, False)
+
+    def test_stored_tokens_are_a_copy_of_the_cached_ones(self):
+        """Test that changing the cached tokens doesn't change the stored record"""
+        with patch('jwt.decode') as mock_decode:
+            mock_decode.return_value = {"sub": "user123"}
+            self.user_session.set_user_data(self.user_id, self.user_info, self.token_data)
+        token_manager = self.user_session.user_sessions[self.user_id]["token_manager"]
+
+        token_manager.tokens["access_token"] = "changed_in_memory"
+
+        self.assertEqual(self.storage_dict[self.user_id]["tokens"]["access_token"], "test_access_token")
+
+    def test_cold_load_does_not_wait_for_a_busy_token_manager(self):
+        """Test that loading a session doesn't block on a refresh running elsewhere"""
+        token_manager = self._sign_in()
+        other_session = UserSession()
+        other_session.storage_manager = self.mock_storage_manager
+
+        holding, release = threading.Event(), threading.Event()
+
+        def hold_the_lock():
+            with token_manager.lock:
+                holding.set()
+                release.wait(5)
+
+        holder = threading.Thread(target=hold_the_lock)
+        holder.start()
+        self.assertTrue(holding.wait(5))
+        try:
+            result = {}
+            reader = threading.Thread(
+                target=lambda: result.update(user_info=other_session.get_user_data(self.user_id))
+            )
+            reader.start()
+            reader.join(2)
+            self.assertFalse(reader.is_alive())
+            self.assertEqual(result["user_info"]["client_id"], self.user_info["client_id"])
+        finally:
+            release.set()
+            holder.join()
+
+        # Once the manager is free, the lookup reconciles and returns it
+        self.assertIs(other_session.get_token_manager(self.user_id), token_manager)
+        self.assertEqual(token_manager.tokens["access_token"], "test_access_token")
+
     def test_cached_session_survives_a_session_store_that_cannot_be_read(self):
         """Test that a failing store doesn't make an authentication check raise"""
         token_manager = self._sign_in()

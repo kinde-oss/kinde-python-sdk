@@ -456,7 +456,7 @@ class TestFlaskCallbackErrors:
         response = site.client.get("/callback", query_string=params)
 
         assert response.status_code == 400
-        assert "Invalid state parameter" in response.get_data(as_text=True)
+        assert "invalid or expired login request" in response.get_data(as_text=True)
         assert "<script>" not in response.get_data(as_text=True)
         assert seen == []
         assert_not_sent_anywhere(response)

@@ -261,8 +261,15 @@ class FastAPIFramework(FrameworkInterface):
                     # with a wrong state leaves it for the genuine one.
                     request.session.pop('post_login_redirect_url', None)
                     raise
+                except KindeLoginException:
+                    self._logger.warning("OAuth error callback rejected")
+                    return PlainTextResponse(
+                        "Authentication failed: invalid or expired login request", status_code=400
+                    )
                 except Exception as e:
-                    return PlainTextResponse(f"Authentication failed: {str(e)}", status_code=400)
+                    # Logged by type only, and never returned to the browser
+                    self._logger.error("OAuth error callback failed: %s", type(e).__name__)
+                    return PlainTextResponse("Authentication failed", status_code=400)
                 return PlainTextResponse("Authentication failed", status_code=400)
 
             # Reject before handle_redirect, which would consume the pending state

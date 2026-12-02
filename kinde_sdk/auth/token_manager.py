@@ -45,6 +45,9 @@ class TokenManager:
         self.on_tokens_changed: Optional[Callable[[bool], None]] = None
         # Revision of these tokens in the stored session, kept by UserSession
         self.revision = None
+        # True while these tokens have not been written to the stored session
+        # (a save failed). Kept by UserSession, which retries the save.
+        self.unsaved = False
         self.initialized = True
 
     def set_force_api(self, force_api: bool):
@@ -67,45 +70,47 @@ class TokenManager:
                 The default merges, which is right for a token refresh.
         """
         with self.lock:
-            if replace:
-                self.tokens.clear()
-
-            # Update existing tokens instead of creating new dict
-            self.tokens.update({
+            # Build the new tokens first. A response that can't be read (an
+            # expires_in that isn't a number, say) then raises before the
+            # tokens already held are touched.
+            new_tokens = {
                 "access_token": token_data.get("access_token"),
                 "expires_at": time.time() + token_data.get("expires_in", 3600),
-            })
-            
+            }
+
             # Store refresh token if available
             if "refresh_token" in token_data:
-                self.tokens["refresh_token"] = token_data["refresh_token"]
-            
+                new_tokens["refresh_token"] = token_data["refresh_token"]
+
             # Decode access token claims
             if "access_token" in token_data:
                 try:
-                    access_token_payload = jwt.decode(
+                    new_tokens["access_token_claims"] = jwt.decode(
                         token_data["access_token"],
                         options={"verify_signature": False}
                     )
-                    self.tokens["access_token_claims"] = access_token_payload
                 except Exception as e:
                     logging.error(f"Failed to decode access token claims: {str(e)}")
-                    self.tokens["access_token_claims"] = {}
-                
+                    new_tokens["access_token_claims"] = {}
+
             # Store ID token if available
             if "id_token" in token_data:
-                self.tokens["id_token"] = token_data["id_token"]
-                
+                new_tokens["id_token"] = token_data["id_token"]
+
                 # Parse claims from ID token
                 try:
-                    id_token_payload = jwt.decode(
+                    new_tokens["id_token_claims"] = jwt.decode(
                         token_data["id_token"],
                         options={"verify_signature": False}
                     )
-                    self.tokens["id_token_claims"] = id_token_payload
                 except Exception as e:
                     logging.error(f"Failed to decode ID token claims: {str(e)}")
-                    self.tokens["id_token_claims"] = {}
+                    new_tokens["id_token_claims"] = {}
+
+            # Updated in place: the session keeps a reference to this dict
+            if replace:
+                self.tokens.clear()
+            self.tokens.update(new_tokens)
 
     def set_redirect_uri(self, redirect_uri: str):
         """Set the redirect URI for token exchange."""
@@ -185,7 +190,7 @@ class TokenManager:
                 
             return self.tokens["access_token"]
 
-    def refresh_access_token(self):
+    def refresh_access_token(self, _retry: bool = True):
         """ Use the refresh token to get a new access token. """
         # The lock is held from reading the refresh token until the result is
         # saved, so nothing else in this process changes the tokens in between
@@ -212,6 +217,15 @@ class TokenManager:
             # must not keep refreshing from the token that was just used. The
             # session may instead replace them with newer stored tokens.
             self._notify_tokens_changed(refreshed=True)
+
+            # If the session adopted newer stored tokens instead, they are not
+            # known to be valid: check them, and refresh once more from their
+            # own refresh token if they have expired.
+            adopted = self.tokens.get("access_token") != token_data.get("access_token")
+            if adopted and time.time() >= self.tokens.get("expires_at", 0):
+                if _retry and "refresh_token" in self.tokens:
+                    return self.refresh_access_token(_retry=False)
+                raise ValueError("Access token expired and could not be refreshed")
             return self.tokens["access_token"]
 
     def get_id_token(self):

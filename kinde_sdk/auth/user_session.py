@@ -21,6 +21,8 @@ class UserSession:
         self.user_sessions = {}  # Store user-specific session data
         self.lock = threading.Lock()  # Add a lock for thread safety
         self.storage_manager = StorageManager()  # Use the provided storage backend
+        # Users loaded while their token manager was busy; see _load_from_storage()
+        self._unreconciled = set()
 
     def set_user_data(self, user_id: str, user_info: Dict[str, Any], token_data: Dict[str, Any], replace_tokens: bool = False):
         """
@@ -90,7 +92,9 @@ class UserSession:
             user_info = {k: v for k, v in session_data["user_info"].items() if k != "client_secret"}
             serialized_data = {
                 "user_info": user_info,
-                "tokens": token_manager.tokens,
+                # A copy: the token manager updates its dict in place, and a
+                # backend that keeps references must not see that as a save
+                "tokens": dict(token_manager.tokens),
             }
             revision = self._as_revision(getattr(token_manager, "revision", None))
             if revision is not None:
@@ -98,6 +102,7 @@ class UserSession:
             # Store with user: prefix to make it user-specific but device-independent
             # if you want device-specific sessions, remove the "user:" prefix
             self.storage_manager.setItems(user_id, serialized_data)
+            token_manager.unsaved = False
 
     def _persist_token_changes(self, user_id: str):
         """Save the session whenever its token manager stores new tokens (e.g. a refresh)."""
@@ -144,6 +149,9 @@ class UserSession:
             else:
                 token_manager.revision = (max(cached[0], stored[0]) + 1, 0, time.time())
 
+            # Unsaved until the write returns. If it raises, _sync_with_storage()
+            # repeats it, including when the stored session has gone by then.
+            token_manager.unsaved = True
             self._save_to_storage(user_id)
 
     @staticmethod
@@ -210,11 +218,25 @@ class UserSession:
         with token_manager.lock:
             stored_session = self._stored_session(user_id)
             if stored_session is None:
+                # Nothing stored to compare with. If that is because a save
+                # failed and the record has since gone, save again: these
+                # tokens exist nowhere else. A session that was logged out is
+                # no longer in user_sessions and is not written back.
+                if (
+                    getattr(token_manager, "unsaved", False)
+                    and token_manager.tokens.get("access_token")
+                    and user_id in self.user_sessions
+                ):
+                    self._save_to_storage(user_id)
                 return
 
             stored_revision = self._stored_revision(stored_session)
             cached_revision = self._as_revision(getattr(token_manager, "revision", None))
-            if cached_revision is None:
+            if not token_manager.tokens:
+                # Nothing cached (the cold load couldn't take the lock): adopt
+                token_manager.tokens = dict(stored_session["tokens"])
+                token_manager.revision = stored_revision
+            elif cached_revision is None:
                 # Nothing to compare with yet: keep the cached tokens
                 token_manager.revision = stored_revision
             elif stored_revision > cached_revision:
@@ -227,6 +249,7 @@ class UserSession:
         """Reset all session data - useful for testing"""
         with self.lock:
             self.user_sessions = {}
+            self._unreconciled = set()
             # Also reset the TokenManager instances
             from .token_manager import TokenManager
             TokenManager.reset_instances()
@@ -273,12 +296,23 @@ class UserSession:
         # this process, so it may already hold newer tokens than this stored
         # session, which can be an older copy (see _sync_with_storage).
         stored_revision = self._stored_revision(session_data)
-        with token_manager.lock:
-            cached_revision = self._as_revision(getattr(token_manager, "revision", None))
-            if cached_revision is None or not token_manager.tokens or stored_revision >= cached_revision:
-                token_manager.tokens = tokens
-                token_manager.revision = stored_revision
-        
+        # Not waited for: this runs under self.lock, and the token manager's
+        # lock can be held for a whole refresh by another session object.
+        # Waiting would hold up every other user's lookups here. If it is
+        # busy, get_token_manager() reconciles after releasing self.lock.
+        if token_manager.lock.acquire(blocking=False):
+            try:
+                cached_revision = self._as_revision(getattr(token_manager, "revision", None))
+                # Equal revisions keep the cached tokens: they may hold a
+                # change that hasn't been saved yet
+                if cached_revision is None or not token_manager.tokens or stored_revision > cached_revision:
+                    token_manager.tokens = dict(tokens)
+                    token_manager.revision = stored_revision
+            finally:
+                token_manager.lock.release()
+        else:
+            self._unreconciled.add(user_id)
+
         # Store in memory
         self.user_sessions[user_id] = {
             "user_info": user_info,
@@ -307,9 +341,12 @@ class UserSession:
             if user_id not in self.user_sessions:
                 if not self._load_from_storage(user_id):
                     return None
-                return self.user_sessions.get(user_id, {}).get("token_manager")
-
-            token_manager = self.user_sessions[user_id].get("token_manager")
+                token_manager = self.user_sessions.get(user_id, {}).get("token_manager")
+                if user_id not in self._unreconciled:
+                    return token_manager
+                self._unreconciled.discard(user_id)
+            else:
+                token_manager = self.user_sessions[user_id].get("token_manager")
 
         # Another process may have replaced the session's tokens. Checked after
         # releasing self.lock: this waits for a refresh in flight for this
@@ -361,7 +398,10 @@ class UserSession:
                     token_manager.revoke_token()
                 except Exception:
                     pass  # Best effort
-            
+                # Nothing of a logged-out session is saved again later
+                token_manager.unsaved = False
+            self._unreconciled.discard(user_id)
+
             # Delete from memory
             if user_id in self.user_sessions:
                 del self.user_sessions[user_id]

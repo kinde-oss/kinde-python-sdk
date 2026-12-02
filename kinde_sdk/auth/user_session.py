@@ -1,4 +1,5 @@
 from .token_manager import TokenManager
+import contextlib
 import logging
 import threading
 import time
@@ -391,23 +392,29 @@ class UserSession:
                 if not self._load_from_storage(user_id):
                     return  # No session to clear
             
-            # Revoke token if possible
             token_manager = self.user_sessions.get(user_id, {}).get("token_manager")
-            if token_manager:
-                try:
-                    token_manager.revoke_token()
-                except Exception:
-                    pass  # Best effort
-                # Nothing of a logged-out session is saved again later
-                token_manager.unsaved = False
-            self._unreconciled.discard(user_id)
 
-            # Delete from memory
-            if user_id in self.user_sessions:
-                del self.user_sessions[user_id]
-                
-            # Delete from storage
-            self.storage_manager.clear_device_data()
+            # Saves run under the token manager's lock. Holding it until the
+            # session is gone from memory and storage means a save already
+            # under way finishes first, and one that starts later finds no
+            # session and writes nothing: logout can't be undone by a save.
+            with (token_manager.lock if token_manager else contextlib.nullcontext()):
+                # Revoke token if possible
+                if token_manager:
+                    try:
+                        token_manager.revoke_token()
+                    except Exception:
+                        pass  # Best effort
+                    # Nothing of a logged-out session is saved again later
+                    token_manager.unsaved = False
+                self._unreconciled.discard(user_id)
+
+                # Delete from memory
+                if user_id in self.user_sessions:
+                    del self.user_sessions[user_id]
+
+                # Delete from storage
+                self.storage_manager.clear_device_data()
 
     def cleanup_expired_sessions(self) -> None:
         """Remove expired sessions from memory and storage."""

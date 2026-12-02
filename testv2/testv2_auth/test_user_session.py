@@ -532,6 +532,40 @@ class TestUserSession(unittest.TestCase):
         self.assertNotIn(self.user_id, self.storage_dict)
         self.assertIs(token_manager.unsaved, False)
 
+    def test_logout_waits_for_a_save_in_progress(self):
+        """Test that logout can't run in the middle of a save, which would write the session back"""
+        token_manager = self._sign_in()
+        holding, release = threading.Event(), threading.Event()
+
+        def save_in_progress():
+            # Saves hold the token manager's lock from reading the tokens to writing them
+            with token_manager.lock:
+                holding.set()
+                release.wait(5)
+
+        saver = threading.Thread(target=save_in_progress)
+        saver.start()
+        self.assertTrue(holding.wait(5))
+        with patch('requests.post'):
+            logout = threading.Thread(target=self.user_session.logout, args=(self.user_id,))
+            logout.start()
+            logout.join(0.3)
+            try:
+                # Still waiting: nothing has been removed yet
+                self.assertTrue(logout.is_alive())
+                self.assertIn(self.user_id, self.user_session.user_sessions)
+            finally:
+                release.set()
+                saver.join()
+                logout.join(5)
+
+        self.assertFalse(logout.is_alive())
+        self.assertNotIn(self.user_id, self.user_session.user_sessions)
+        # A save that starts after the logout writes nothing
+        self.storage_dict.pop(self.user_id, None)
+        self.user_session._save_to_storage(self.user_id)
+        self.assertNotIn(self.user_id, self.storage_dict)
+
     def test_stored_tokens_are_a_copy_of_the_cached_ones(self):
         """Test that changing the cached tokens doesn't change the stored record"""
         with patch('jwt.decode') as mock_decode:

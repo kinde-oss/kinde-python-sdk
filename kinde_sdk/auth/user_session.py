@@ -117,6 +117,7 @@ class UserSession:
             # if you want device-specific sessions, remove the "user:" prefix
             self.storage_manager.setItems(user_id, serialized_data)
             token_manager.unsaved = False
+            token_manager.device_id = self.storage_manager.get_device_id()
 
     def _persist_token_changes(self, user_id: str):
         """Save the session whenever its token manager stores new tokens (e.g. a refresh)."""
@@ -167,18 +168,28 @@ class UserSession:
             token_manager.unsaved = True
             self._save_to_storage(user_id)
 
-    @staticmethod
-    def _adopt_stored(token_manager: TokenManager, tokens: Dict[str, Any], revision: tuple):
+    def _adopt_stored(self, token_manager: TokenManager, tokens: Dict[str, Any], revision: tuple):
         """
         Replace the cached tokens with a stored copy. Call this under the
         token manager's lock.
         """
         token_manager.tokens = dict(tokens)
         token_manager.revision = revision
+        token_manager.device_id = self.storage_manager.get_device_id()
         # "Unsaved" described the tokens this replaces. The adopted ones are
         # in storage already, and must not be written back if their record
         # is later removed.
         token_manager.unsaved = False
+
+    def _cached_for_another_device(self, token_manager: TokenManager) -> bool:
+        """
+        Whether the cached tokens belong to another device session of this
+        user. Storage is per device but the token manager is per user, so
+        revisions from two devices can't be compared: the cached tokens must
+        never be written to this device's record, whatever their revision.
+        """
+        cached_for = getattr(token_manager, "device_id", None)
+        return cached_for is not None and cached_for != self.storage_manager.get_device_id()
 
     @staticmethod
     def _as_revision(value: Any) -> Optional[tuple]:
@@ -243,13 +254,15 @@ class UserSession:
         """
         with token_manager.lock:
             stored_session = self._stored_session(user_id)
+            other_device = self._cached_for_another_device(token_manager)
             if stored_session is None:
                 # Nothing stored to compare with. If that is because a save
                 # failed and the record has since gone, save again: these
                 # tokens exist nowhere else. A session that was logged out is
                 # no longer in user_sessions and is not written back.
                 if (
-                    getattr(token_manager, "unsaved", False)
+                    not other_device
+                    and getattr(token_manager, "unsaved", False)
                     and token_manager.tokens.get("access_token")
                     and user_id in self.user_sessions
                 ):
@@ -258,8 +271,9 @@ class UserSession:
 
             stored_revision = self._stored_revision(stored_session)
             cached_revision = self._as_revision(getattr(token_manager, "revision", None))
-            if not token_manager.tokens:
-                # Nothing cached (the cold load couldn't take the lock): adopt
+            if other_device or not token_manager.tokens:
+                # Nothing cached (the cold load couldn't take the lock), or
+                # what is cached belongs to another device session: adopt
                 self._adopt_stored(token_manager, stored_session["tokens"], stored_revision)
             elif cached_revision is None:
                 # Nothing to compare with yet: keep the cached tokens
@@ -329,7 +343,12 @@ class UserSession:
                 cached_revision = self._as_revision(getattr(token_manager, "revision", None))
                 # Equal revisions keep the cached tokens: they may hold a
                 # change that hasn't been saved yet
-                if cached_revision is None or not token_manager.tokens or stored_revision > cached_revision:
+                if (
+                    cached_revision is None
+                    or not token_manager.tokens
+                    or stored_revision > cached_revision
+                    or self._cached_for_another_device(token_manager)
+                ):
                     self._adopt_stored(token_manager, tokens, stored_revision)
             finally:
                 token_manager.lock.release()

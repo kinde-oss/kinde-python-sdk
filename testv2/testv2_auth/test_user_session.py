@@ -291,6 +291,28 @@ class TestUserSession(unittest.TestCase):
         self.assertEqual(token_manager.get_claims("id_token")["acr"], "mfa")
         self.assertTrue(self.user_session.is_authenticated(self.user_id))
 
+    def test_tokens_of_another_device_session_are_not_written_to_this_one(self):
+        """Test that a user's second device doesn't overwrite the first device's stored session"""
+        # The user signs in on device B after device A, on the same worker
+        self.mock_storage_manager.get_device_id.return_value = "device_b"
+        token_manager = self._sign_in()
+        self.assertEqual(token_manager.tokens["access_token"], "test_access_token")
+
+        # A request from device A: its own record, saved by the earlier sign-in
+        self.mock_storage_manager.get_device_id.return_value = "device_a"
+        device_a_tokens = {"access_token": "device_a_access_token", "expires_at": time.time() + 3600}
+        self.storage_dict[self.user_id] = {
+            **self._stored_copy(),
+            "tokens": dict(device_a_tokens),
+            "revision": [token_manager.revision[0] - 1, 0, time.time() - 100],
+        }
+
+        self.user_session.get_token_manager(self.user_id)
+
+        # Device A's record is untouched, and is what this request uses
+        self.assertEqual(self.storage_dict[self.user_id]["tokens"], device_a_tokens)
+        self.assertEqual(token_manager.tokens["access_token"], "device_a_access_token")
+
     def test_get_token_manager_keeps_unsaved_changes_while_the_store_is_unchanged(self):
         """Test that tokens changed in memory are not overwritten by an unchanged store"""
         with patch('jwt.decode') as mock_decode:

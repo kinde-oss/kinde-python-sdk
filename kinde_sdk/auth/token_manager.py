@@ -48,6 +48,10 @@ class TokenManager:
         # True while these tokens have not been written to the stored session
         # (a save failed). Kept by UserSession, which retries the save.
         self.unsaved = False
+        # Device session whose stored record these tokens belong to. Kept by
+        # UserSession: one user can be signed in on several devices, and all
+        # of them share this token manager.
+        self.device_id = None
         self.initialized = True
 
     def set_force_api(self, force_api: bool):

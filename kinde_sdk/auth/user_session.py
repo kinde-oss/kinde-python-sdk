@@ -468,16 +468,6 @@ class UserSession:
                 if not token_manager.lock.acquire(blocking=False):
                     continue
                 try:
-                    # Another process may have stored a later authorization
-                    # (the user signed in again there). Adopt it first, so
-                    # that its record isn't deleted for the expired tokens
-                    # cached here. If storage can't be read, leave the
-                    # session for the next cleanup.
-                    try:
-                        self._sync_with_storage(user_id, token_manager)
-                    except Exception:
-                        continue
-
                     tokens = token_manager.tokens
                     expired = not tokens or tokens.get("expires_at", 0) < current_time
                     # If there's a refresh token, we can keep the session

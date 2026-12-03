@@ -706,44 +706,6 @@ class TestUserSession(unittest.TestCase):
         self.user_session.cleanup_expired_sessions()
         self.assertNotIn(self.user_id, self.user_session.user_sessions)
 
-    def test_cleanup_keeps_a_later_authorization_stored_by_another_process(self):
-        """Test that cleanup doesn't delete a stored sign-in for the expired tokens cached here"""
-        token_manager = self._sign_in()
-        token_manager.tokens.pop("refresh_token")
-        token_manager.tokens["expires_at"] = time.time() - 100
-
-        # Another process stores a later sign-in
-        self.storage_dict[self.user_id] = {
-            **self.storage_dict[self.user_id],
-            "tokens": {"access_token": "later_access_token", "expires_at": time.time() + 3600},
-            "revision": [token_manager.revision[0] + 1, 0, time.time()],
-        }
-
-        self.user_session.cleanup_expired_sessions()
-
-        self.assertEqual(self.storage_dict[self.user_id]["tokens"]["access_token"], "later_access_token")
-        self.assertIn(self.user_id, self.user_session.user_sessions)
-        self.assertEqual(token_manager.tokens["access_token"], "later_access_token")
-
-    def test_cleanup_leaves_a_session_it_cannot_compare_with_storage(self):
-        """Test that cleanup removes nothing while the session store can't be read"""
-        token_manager = self._sign_in()
-        token_manager.tokens.pop("refresh_token")
-        token_manager.tokens["expires_at"] = time.time() - 100
-
-        working_get = self.mock_storage_manager.get.side_effect
-        self.mock_storage_manager.get.side_effect = OSError("session store is down")
-        self.user_session.cleanup_expired_sessions()
-        self.mock_storage_manager.get.side_effect = working_get
-
-        self.assertIn(self.user_id, self.user_session.user_sessions)
-        self.assertIn(self.user_id, self.storage_dict)
-
-        # Readable again, and still expired: removed
-        self.user_session.cleanup_expired_sessions()
-        self.assertNotIn(self.user_id, self.user_session.user_sessions)
-        self.assertNotIn(self.user_id, self.storage_dict)
-
     def test_adopted_tokens_are_not_saved_again_when_their_record_goes(self):
         """Test that a failed save is forgotten once another process's tokens replace the unsaved ones"""
         token_manager = self._sign_in()

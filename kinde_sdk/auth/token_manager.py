@@ -35,13 +35,23 @@ class TokenManager:
         self.client_secret = client_secret
         self.token_url = token_url
         self.tokens = {}  # Store tokens (access/refresh)
-        # Re-entrant: get_access_token holds it while refreshing, and the refresh
-        # path re-acquires it in set_tokens
+        # Re-entrant: get_access_token() holds the lock while it refreshes,
+        # and the refresh stores the new tokens through set_tokens()
         self.lock = threading.RLock()
         self.redirect_uri = None  # Initialize the redirect_uri attribute
         self.force_api = False  # Initialize force_api setting
-        # Set by UserSession so refreshed tokens are written back to session storage
-        self.on_tokens_refreshed: Optional[Callable[[], None]] = None
+        # Called after a refresh or a code exchange stores new tokens, so the
+        # session that owns this token manager can persist them
+        self.on_tokens_changed: Optional[Callable[[bool], None]] = None
+        # Revision of these tokens in the stored session, kept by UserSession
+        self.revision = None
+        # True while these tokens have not been written to the stored session
+        # (a save failed). Kept by UserSession, which retries the save.
+        self.unsaved = False
+        # Device session whose stored record these tokens belong to. Kept by
+        # UserSession: one user can be signed in on several devices, and all
+        # of them share this token manager.
+        self.device_id = None
         self.initialized = True
 
     def set_force_api(self, force_api: bool):
@@ -52,45 +62,59 @@ class TokenManager:
         """Get the force_api setting for this token manager."""
         return self.force_api
 
-    def set_tokens(self, token_data: Dict[str, Any]):
-        """ Store tokens with expiration. """
+    def set_tokens(self, token_data: Dict[str, Any], replace: bool = False):
+        """
+        Store tokens with expiration.
+
+        Args:
+            token_data: The token endpoint response.
+            replace: If True, drop every stored token first. Use this for the
+                tokens of a new authorization (a login or a step-up), so that
+                an older refresh or ID token is never kept alongside them.
+                The default merges, which is right for a token refresh.
+        """
         with self.lock:
-            # Update existing tokens instead of creating new dict
-            self.tokens.update({
+            # Build the new tokens first. A response that can't be read (an
+            # expires_in that isn't a number, say) then raises before the
+            # tokens already held are touched.
+            new_tokens = {
                 "access_token": token_data.get("access_token"),
                 "expires_at": time.time() + token_data.get("expires_in", 3600),
-            })
-            
+            }
+
             # Store refresh token if available
             if "refresh_token" in token_data:
-                self.tokens["refresh_token"] = token_data["refresh_token"]
-            
+                new_tokens["refresh_token"] = token_data["refresh_token"]
+
             # Decode access token claims
             if "access_token" in token_data:
                 try:
-                    access_token_payload = jwt.decode(
+                    new_tokens["access_token_claims"] = jwt.decode(
                         token_data["access_token"],
                         options={"verify_signature": False}
                     )
-                    self.tokens["access_token_claims"] = access_token_payload
                 except Exception as e:
                     logging.error(f"Failed to decode access token claims: {str(e)}")
-                    self.tokens["access_token_claims"] = {}
-                
+                    new_tokens["access_token_claims"] = {}
+
             # Store ID token if available
             if "id_token" in token_data:
-                self.tokens["id_token"] = token_data["id_token"]
-                
+                new_tokens["id_token"] = token_data["id_token"]
+
                 # Parse claims from ID token
                 try:
-                    id_token_payload = jwt.decode(
+                    new_tokens["id_token_claims"] = jwt.decode(
                         token_data["id_token"],
                         options={"verify_signature": False}
                     )
-                    self.tokens["id_token_claims"] = id_token_payload
                 except Exception as e:
                     logging.error(f"Failed to decode ID token claims: {str(e)}")
-                    self.tokens["id_token_claims"] = {}
+                    new_tokens["id_token_claims"] = {}
+
+            # Updated in place: the session keeps a reference to this dict
+            if replace:
+                self.tokens.clear()
+            self.tokens.update(new_tokens)
 
     def set_redirect_uri(self, redirect_uri: str):
         """Set the redirect URI for token exchange."""
@@ -122,8 +146,36 @@ class TokenManager:
         response.raise_for_status()
         token_data = response.json()
         
-        self.set_tokens(token_data)
-        return self.tokens["access_token"]
+        # A code exchange is a new authorization: its tokens replace the stored
+        # ones, so an ID or refresh token from an earlier sign-in is never kept
+        # alongside them. The lock is held until they are saved, so the tokens
+        # and their revision change together.
+        with self.lock:
+            self.set_tokens(token_data, replace=True)
+            self._notify_tokens_changed()
+            return self.tokens["access_token"]
+
+    def _notify_tokens_changed(self, refreshed: bool = False):
+        """
+        Let the owning session persist tokens that changed outside a callback.
+
+        Args:
+            refreshed: True when the new tokens come from refreshing the
+                previous ones, False when they come from a new authorization.
+        """
+        callback = getattr(self, "on_tokens_changed", None)
+        if callback is None:
+            return
+        try:
+            callback(refreshed)
+        except Exception as e:
+            # Not raised: the new tokens are valid and are kept in memory, and
+            # failing here would sign the user out of a working session. The
+            # session saves them again the next time it is read (see
+            # UserSession._sync_with_storage).
+            logging.warning(
+                "Failed to save updated tokens to the session, will retry: %s", type(e).__name__
+            )
     
     def get_access_token(self):
         """ Get a valid access token. Refresh if expired. """
@@ -142,32 +194,43 @@ class TokenManager:
                 
             return self.tokens["access_token"]
 
-    def refresh_access_token(self):
+    def refresh_access_token(self, _retry: bool = True):
         """ Use the refresh token to get a new access token. """
-        if "refresh_token" not in self.tokens:
-            raise ValueError("No refresh token available")
+        # The lock is held from reading the refresh token until the result is
+        # saved, so nothing else in this process changes the tokens in between
+        with self.lock:
+            if "refresh_token" not in self.tokens:
+                raise ValueError("No refresh token available")
 
-        data = {
-            "grant_type": "refresh_token",
-            "refresh_token": self.tokens["refresh_token"],
-            "client_id": self.client_id,
-        }
-        
-        # Add client secret if available
-        if self.client_secret:
-            data["client_secret"] = self.client_secret
-            
-        response = requests.post(self.token_url, data=data, timeout=REQUEST_TIMEOUT)
-        response.raise_for_status()
-        token_data = response.json()
-        
-        self.set_tokens(token_data)
-        if self.on_tokens_refreshed:
-            try:
-                self.on_tokens_refreshed()
-            except Exception as e:
-                logging.warning("Failed to persist refreshed tokens: %s", type(e).__name__)
-        return self.tokens["access_token"]
+            data = {
+                "grant_type": "refresh_token",
+                "refresh_token": self.tokens["refresh_token"],
+                "client_id": self.client_id,
+            }
+
+            # Add client secret if available
+            if self.client_secret:
+                data["client_secret"] = self.client_secret
+
+            response = requests.post(self.token_url, data=data, timeout=REQUEST_TIMEOUT)
+            response.raise_for_status()
+            token_data = response.json()
+
+            self.set_tokens(token_data)
+            # Persist the refreshed tokens: another process serving this session
+            # must not keep refreshing from the token that was just used. The
+            # session may instead replace them with newer stored tokens.
+            self._notify_tokens_changed(refreshed=True)
+
+            # If the session adopted newer stored tokens instead, they are not
+            # known to be valid: check them, and refresh once more from their
+            # own refresh token if they have expired.
+            adopted = self.tokens.get("access_token") != token_data.get("access_token")
+            if adopted and time.time() >= self.tokens.get("expires_at", 0):
+                if _retry and "refresh_token" in self.tokens:
+                    return self.refresh_access_token(_retry=False)
+                raise ValueError("Access token expired and could not be refreshed")
+            return self.tokens["access_token"]
 
     def get_id_token(self):
         """Get the ID token if available."""

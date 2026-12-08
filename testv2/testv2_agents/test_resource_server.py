@@ -78,9 +78,32 @@ class TestConfig:
         assert config.protected_resource_metadata_path == "/.well-known/oauth-protected-resource"
 
     def test_domain_normalisation(self):
-        for value in ("test.kinde.com", "https://test.kinde.com/", "https://test.kinde.com"):
+        values = (
+            "test.kinde.com",
+            "https://test.kinde.com/",
+            "https://test.kinde.com",
+            "https://Test.Kinde.COM",
+            "HTTPS://test.kinde.com:443/",
+            "TEST.kinde.com:443",
+        )
+        for value in values:
             config = AgentAuthConfig(domain=value, client_id=APP_ID, client_secret="x", resource_url=RESOURCE_URL)
             assert config.domain == DOMAIN
+
+    def test_domain_keeps_a_non_default_port(self):
+        config = AgentAuthConfig(
+            domain="https://test.kinde.com:8443", client_id=APP_ID, client_secret="x", resource_url=RESOURCE_URL
+        )
+        assert config.domain == f"{DOMAIN}:8443"
+        local = AgentAuthConfig(
+            domain="http://[::1]:80", client_id=APP_ID, client_secret="x", resource_url=RESOURCE_URL
+        )
+        assert local.domain == "http://[::1]"
+
+    def test_mixed_case_domain_accepts_kinde_tokens(self, fake):
+        # Tokens name the domain in lower case, without the port
+        auth = make_auth(fake, domain="https://Test.Kinde.com:443", verification="jwt")
+        assert auth.verify_token(make_token()).user_id == "kp_user"
 
     @pytest.mark.parametrize(
         "options",
@@ -91,6 +114,7 @@ class TestConfig:
             {"domain": "http://test.kinde.com"},
             {"domain": "https://test.kinde.com/oauth2"},
             {"domain": "https://test.kinde.com@evil.example"},
+            {"domain": "https://test.kinde.com:99999"},
             {"client_secret": None},
             {"verification": "magic"},
         ],
@@ -576,6 +600,23 @@ class TestJwtVerification:
         fake.jwks_body = {"keys": keys}
         with pytest.raises(VerificationUnavailableError):
             self.jwt_auth(fake).verify_token(make_token())
+
+    @pytest.mark.parametrize("keys", [[], [{"kty": "RSA"}], [{"kid": "x", "kty": "nonsense"}]])
+    def test_jwks_without_usable_keys_is_unavailable(self, fake, keys):
+        fake.jwks_body = {"keys": keys}
+        with pytest.raises(VerificationUnavailableError):
+            self.jwt_auth(fake).verify_token(make_token())
+
+    def test_empty_jwks_refresh_keeps_cached_keys(self, fake, monkeypatch):
+        from kinde_sdk.agents import resource_server
+
+        auth = self.jwt_auth(fake)
+        auth.verify_token(make_token())
+        fake.jwks_body = {"keys": []}
+        monkeypatch.setattr(resource_server, "_JWKS_CACHE_SECONDS", 0)
+        monkeypatch.setattr(resource_server, "_JWKS_RETRY_SECONDS", 0)
+        assert auth.verify_token(make_token()).user_id == "kp_user"
+        assert fake.count("/jwks") == 2
 
     def test_unknown_kid_during_jwks_outage_is_unavailable(self, fake, monkeypatch):
         from kinde_sdk.agents import resource_server

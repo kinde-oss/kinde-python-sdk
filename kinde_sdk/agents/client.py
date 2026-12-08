@@ -170,7 +170,7 @@ class PendingAuthorization:
     """One authorization attempt. Keep it server-side (for example in the session) until the callback.
 
     Use :meth:`to_dict` and :meth:`from_dict` to store it. It holds the PKCE
-    verifier, so never send it to the browser.
+    verifier, and may hold a new client registration's secret, so never send it to the browser.
     """
 
     authorization_url: str
@@ -183,6 +183,8 @@ class PendingAuthorization:
     registration_key: Optional[str] = None
     # The RFC 8707 resource this attempt asked for, so the code exchange asks for the same one
     resource: Optional[str] = None
+    # A new DCR registration (with its secret), saved only once this attempt's code exchange succeeds
+    registration: Optional[Dict[str, Any]] = field(default=None, repr=False)
     created_at: float = field(default_factory=time.time)
     used: bool = False
 
@@ -538,8 +540,14 @@ class KindeAgentClient:
 
     async def _fetch_authorization_server_metadata(self, issuer: str) -> Dict[str, Any]:
         """Fetch and validate the issuer's metadata (issuer match, PKCE S256, https)."""
+        failures: List[str] = []
         for url in authorization_server_metadata_urls(issuer):
-            metadata = await self._get_json(url)
+            try:
+                metadata = await self._get_json(url)
+            except DiscoveryError as exc:
+                # An unreachable location shouldn't stop the next one being tried
+                failures.append(str(exc))
+                continue
             if metadata is None:
                 continue
             # RFC 8414 §3.3: the document must name the issuer it was fetched for
@@ -561,7 +569,8 @@ class KindeAgentClient:
                 _require_secure(value, name.replace("_", " "))
                 await self._refuse_internal_from_public(value, name.replace("_", " "))
             return metadata
-        raise DiscoveryError(f"No authorization server metadata found for {issuer}")
+        details = f" ({'; '.join(failures)})" if failures else ""
+        raise DiscoveryError(f"No authorization server metadata found for {issuer}{details}")
 
     # -- Client identity ------------------------------------------------------
 
@@ -607,7 +616,12 @@ class KindeAgentClient:
                 and registration["client_secret_expires_at"] - time.time() <= _REREGISTER_MARGIN_SECONDS
             )
         ):
-            # Replaces this account's previous registration, so registrations don't pile up
+            if registration:
+                # Replacing a registration that stored tokens may still use: saved only once this sign-in
+                # succeeds, so an abandoned sign-in doesn't log the agent out
+                registration = await self._register(redirect_uri, key, metadata, save=False)
+                return {**_identity_from_registration(registration, key), "unsaved_registration": registration}
+            # One registration slot per account, so registrations don't pile up
             registration = await self._register(redirect_uri, key, metadata)
         return _identity_from_registration(registration, key)
 
@@ -630,8 +644,10 @@ class KindeAgentClient:
         if stored and stored.get("client_id") == identity.get("client_id"):
             await self.storage.delete_registration(key)
 
-    async def _register(self, redirect_uri: str, key: str, metadata: Dict[str, Any]) -> Dict[str, Any]:
-        """Register this agent with DCR at the issuer in ``metadata`` and store the registration."""
+    async def _register(
+        self, redirect_uri: str, key: str, metadata: Dict[str, Any], *, save: bool = True
+    ) -> Dict[str, Any]:
+        """Register this agent with DCR at the issuer in ``metadata``, and store the registration if ``save``."""
         endpoint = metadata["registration_endpoint"]
         request = {
             "redirect_uris": [redirect_uri],
@@ -689,7 +705,8 @@ class KindeAgentClient:
         if self.issuer != metadata["issuer"]:
             # A newer discovery found another issuer while this request was in flight; keep its state
             raise RegistrationError("The authorization server changed during registration; start again")
-        await self.storage.set_registration(key, registration)
+        if save:
+            await self.storage.set_registration(key, registration)
         return registration
 
     async def _identity_for(
@@ -763,6 +780,7 @@ class KindeAgentClient:
             code_verifier=verifier,
             registration_key=identity.get("registration_key"),
             resource=resource,
+            registration=identity.get("unsaved_registration"),
         )
 
     async def complete_authorization(self, pending: PendingAuthorization, callback_url: str) -> None:
@@ -795,7 +813,12 @@ class KindeAgentClient:
             # Never send the code and verifier to an authorization server other than the one that issued the code
             raise AuthorizationError("The authorization server changed since sign-in started; start again")
         # The code is bound to the client that started this attempt, so never re-resolve or re-register here
-        identity = await self._identity_for(pending.client_id, pending.registration_key)
+        if pending.registration and pending.registration_key:
+            if pending.registration.get("client_id") != pending.client_id:
+                raise AuthorizationError("The client registration for this attempt doesn't match; start again")
+            identity = _identity_from_registration(pending.registration, pending.registration_key)
+        else:
+            identity = await self._identity_for(pending.client_id, pending.registration_key)
         if identity is None:
             raise AuthorizationError("The client registration for this attempt is gone; start again")
         # What the code was issued for, even if discovery has found another document since
@@ -829,6 +852,9 @@ class KindeAgentClient:
         if self.issuer != metadata["issuer"]:
             # Discovery found another issuer while the code was being exchanged; don't file these under it
             raise AuthorizationError("The authorization server changed during sign-in; start again")
+        if pending.registration and pending.registration_key:
+            # The new registration now has tokens, so it replaces the old one
+            await self.storage.set_registration(pending.registration_key, pending.registration)
         await self.storage.set_tokens(self._token_key, tokens)
 
     async def authorize(

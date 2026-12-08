@@ -65,7 +65,18 @@ def normalize_domain(domain: str) -> str:
         raise AgentConfigError(f"The Kinde domain must use https: {domain!r}")
     if parts.path not in ("", "/") or parts.query or parts.fragment:
         raise AgentConfigError(f"The Kinde domain must not have a path, query or fragment: {domain!r}")
-    return f"{parts.scheme}://{parts.netloc}"
+    try:
+        port = parts.port
+    except ValueError as exc:
+        raise AgentConfigError(f"Invalid port in the Kinde domain: {domain!r}") from exc
+    # Tokens name the domain in lower case without the default port, so compare in that form
+    scheme = parts.scheme.lower()
+    host = parts.hostname  # already lower case
+    if ":" in host:
+        host = f"[{host}]"  # IPv6
+    if port is not None and port != {"https": 443, "http": 80}[scheme]:
+        host = f"{host}:{port}"
+    return f"{scheme}://{host}"
 
 
 def _validate_resource_url(resource_url: str) -> str:

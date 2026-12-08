@@ -325,6 +325,64 @@ class TestDcrFlow:
         assert await client.refresh(stale_access_token=old_tokens["access_token"]) is None
         assert await storage.get_tokens(f"{RESOURCE_URL}|default") is None
 
+    async def test_abandoned_sign_in_keeps_the_registration_and_tokens(self, fake):
+        storage = InMemoryAgentStorage()
+        await make_client(fake, storage=storage, redirect_uri="http://127.0.0.1:8001/callback").connect()
+        key = f"{RESOURCE_URL}|default"
+        tokens, registration = await storage.get_tokens(key), await storage.get_registration(REGISTRATION_KEY)
+        # A sign-in on a new port registers again, but the user never finishes it
+        client = make_client(fake, storage=storage, redirect_uri="http://127.0.0.1:8002/callback")
+        pending = await client.begin_authorization()
+        assert fake.count("/register") == 2
+        assert pending.registration["client_id"] == pending.client_id != registration["client_id"]
+        assert await storage.get_registration(REGISTRATION_KEY) == registration
+        # The existing tokens still refresh with their own registration
+        await storage.set_tokens(key, {**tokens, "expires_at": time.time() - 10})
+        refreshed = await client.refresh(stale_access_token=tokens["access_token"])
+        assert refreshed["access_token"] != tokens["access_token"]
+        assert refreshed["client_id"] == registration["client_id"]
+
+    async def test_new_registration_is_saved_when_its_sign_in_completes(self, fake):
+        storage = InMemoryAgentStorage()
+        await make_client(fake, storage=storage, redirect_uri="http://127.0.0.1:8001/callback").connect()
+        client = make_client(fake, storage=storage, redirect_uri="http://127.0.0.1:8002/callback")
+        pending = await client.begin_authorization()
+        callback = fake.authorize(pending.authorization_url)
+        # A server-hosted agent stores the attempt between the login and callback routes
+        restored = PendingAuthorization.from_dict(json.loads(json.dumps(pending.to_dict())))
+        await client.complete_authorization(restored, callback)
+        registration = await storage.get_registration(REGISTRATION_KEY)
+        assert registration == pending.registration
+        assert (await storage.get_tokens(f"{RESOURCE_URL}|default"))["client_id"] == registration["client_id"]
+        assert "secret" not in repr(pending)
+
+    async def test_failed_exchange_with_a_new_registration_keeps_the_old_one(self, fake):
+        storage = InMemoryAgentStorage()
+        await make_client(fake, storage=storage, redirect_uri="http://127.0.0.1:8001/callback").connect()
+        old = await storage.get_registration(REGISTRATION_KEY)
+
+        async def browser(url: str) -> str:
+            callback = fake.authorize(url)
+            del fake.registrations[query_of(url)["client_id"]]  # Kinde dropped the new registration
+            return callback
+
+        client = make_client(
+            fake, storage=storage, redirect_uri="http://127.0.0.1:8002/callback", authorization_handler=browser
+        )
+        with pytest.raises(TokenRequestError, match="invalid_client"):
+            await client.authorize()
+        assert await storage.get_registration(REGISTRATION_KEY) == old
+
+    async def test_pending_registration_must_match_its_client(self, fake):
+        storage = InMemoryAgentStorage()
+        await make_client(fake, storage=storage, redirect_uri="http://127.0.0.1:8001/callback").connect()
+        client = make_client(fake, storage=storage, redirect_uri="http://127.0.0.1:8002/callback")
+        pending = await client.begin_authorization()
+        callback = fake.authorize(pending.authorization_url)
+        pending.registration = {**pending.registration, "client_id": "someone-else"}
+        with pytest.raises(AuthorizationError, match="doesn't match"):
+            await client.complete_authorization(pending, callback)
+
     @pytest.mark.parametrize("value", ["2030-01-01", True, [1]])
     async def test_invalid_secret_expiry_in_registration(self, fake, value):
         fake._register = lambda request: httpx.Response(
@@ -1144,6 +1202,35 @@ class TestReviewEdgeCases:
             "https://metadata.example.com/prm",
             "https://api.example.com/.well-known/oauth-protected-resource/mcp",
         ]
+
+    async def test_unreachable_authorization_server_location_falls_back_to_the_next(self, fake):
+        tried = []
+
+        def handler(request):
+            tried.append(str(request.url))
+            if "/.well-known/oauth-authorization-server/" in request.url.path:
+                raise httpx.ConnectTimeout("timed out", request=request)
+            path = request.url.path
+            if path == f"/.well-known/openid-configuration/oauth2/agents/{APP_ID}":
+                # Serve the issuer's metadata at the OIDC location instead
+                moved = httpx.Request("GET", f"{DOMAIN}/.well-known/oauth-authorization-server/oauth2/agents/{APP_ID}")
+                return fake.handle(moved)
+            return fake.handle(request)
+
+        client = client_with_handler(handler, fake=fake)
+        assert (await client.discover())["issuer"] == ISSUER
+        assert f"{DOMAIN}/.well-known/openid-configuration/oauth2/agents/{APP_ID}" in tried
+
+    async def test_unreachable_authorization_server_reports_each_location(self, fake):
+        def handler(request):
+            if "/oauth2/agents/" in request.url.path:
+                raise httpx.ConnectError("down", request=request)
+            return fake.handle(request)
+
+        client = client_with_handler(handler, fake=fake)
+        with pytest.raises(DiscoveryError, match="No authorization server metadata") as excinfo:
+            await client.discover()
+        assert str(excinfo.value).count("ConnectError") == 3
 
     async def test_challenge_document_for_another_resource_falls_back_to_well_known(self, fake):
         def handler(request):

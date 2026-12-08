@@ -113,6 +113,9 @@ class _JwksCache:
                 keys[kid] = jwt.PyJWK(jwk).key
             except (jwt.PyJWKError, jwt.InvalidKeyError, ValueError, TypeError):
                 logger.debug("Skipping unusable JWKS key %s", kid)
+        if not keys:
+            # Treated as a failed fetch, so the cached keys are kept and valid tokens aren't refused
+            raise VerificationUnavailableError("Kinde JWKS response has no usable keys")
         self._keys = keys
         self._fetched_at = now
         self._refresh_failed = False

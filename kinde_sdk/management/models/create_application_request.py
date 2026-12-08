@@ -28,15 +28,15 @@ class CreateApplicationRequest(BaseModel):
     CreateApplicationRequest
     """ # noqa: E501
     name: StrictStr = Field(description="The application's name.")
-    type: StrictStr = Field(description="The application's type. Use `reg` for regular server rendered applications, `spa` for single-page applications, `m2m` for machine-to-machine applications, and `device` for devices and IoT.")
+    type: StrictStr = Field(description="The application's type. Use `reg` for regular server rendered applications, `spa` for single-page applications, `m2m` for machine-to-machine applications, `device` for devices and IoT, and `dcr_application` for AI agents and MCP applications. The number of `dcr_application` applications is limited by your plan.")
     org_code: Optional[StrictStr] = Field(default=None, description="Scope an M2M application to an org (Plus plan required).")
     __properties: ClassVar[List[str]] = ["name", "type", "org_code"]
 
     @field_validator('type')
     def type_validate_enum(cls, value):
         """Validates the enum"""
-        if value not in set(['reg', 'spa', 'm2m', 'device']):
-            raise ValueError("must be one of enum values ('reg', 'spa', 'm2m', 'device')")
+        if value not in set(['reg', 'spa', 'm2m', 'device', 'dcr_application']):
+            raise ValueError("must be one of enum values ('reg', 'spa', 'm2m', 'device', 'dcr_application')")
         return value
 
     model_config = ConfigDict(

@@ -40,14 +40,19 @@ class CreateConnectionRequestOptionsOneOf2(BaseModel):
     saml_first_name_key_attr: Optional[StrictStr] = Field(default=None, description="Attribute key for the user's first name.")
     saml_last_name_key_attr: Optional[StrictStr] = Field(default=None, description="Attribute key for the user's last name.")
     is_create_missing_user: Optional[StrictBool] = Field(default=None, description="Create user if they don't exist.")
-    is_force_show_sso_button: Optional[StrictBool] = Field(default=None, description="Force showing the SSO button for this connection.")
+    is_force_show_sso_button: Optional[StrictBool] = Field(default=None, description="Deprecated - Use 'sso_button_display' instead. True maps to \"show\", false maps to \"auto\". Ignored when sso_button_display is also sent.")
+    sso_button_display: Optional[StrictStr] = Field(default=None, description="Controls when the SSO sign-in button is shown for this connection. Replaces is_force_show_sso_button. \"auto\" shows the button unless a home realm domain is set, \"show\" always shows it, \"hide\" never shows it. Takes precedence over is_force_show_sso_button when both are sent.")
     upstream_params: Optional[Dict[str, Any]] = Field(default=None, description="Additional upstream parameters to pass to the identity provider.")
     saml_signing_certificate: Optional[StrictStr] = Field(default=None, description="Certificate for signing SAML requests.")
     saml_signing_private_key: Optional[StrictStr] = Field(default=None, description="Private key associated with the signing certificate.")
+    is_enable_idp_initiated_sso: Optional[StrictBool] = Field(default=None, description="Accept unsolicited sign-in requests sent to Kinde by the IdP (IdP-initiated SSO). When enabled, any sign-in request that passes this connection's connection_id also skips the Kinde sign-in screen and goes straight to the IdP. Defaults to false.")
     is_auto_join_organization_enabled: Optional[StrictBool] = Field(default=None, description="Users automatically join organization when using this connection.")
     is_use_custom_domain: Optional[StrictBool] = Field(default=None, description="Use custom domain callback URL.")
-    is_trusted: Optional[StrictBool] = Field(default=None, description="Trust this connection for account merging.")
-    __properties: ClassVar[List[str]] = ["home_realm_domains", "saml_entity_id", "saml_idp_metadata_url", "saml_idp_metadata_xml", "saml_sign_in_url", "sign_request_algorithm", "protocol_binding", "name_id_format", "saml_email_key_attr", "saml_user_id_key_attr", "saml_first_name_key_attr", "saml_last_name_key_attr", "is_create_missing_user", "is_force_show_sso_button", "upstream_params", "saml_signing_certificate", "saml_signing_private_key", "is_auto_join_organization_enabled", "is_use_custom_domain", "is_trusted"]
+    is_trusted: Optional[StrictBool] = Field(default=None, description="Deprecated. Use trust_mode instead. true maps to trust_mode trust, false to none. Ignored when trust_mode is also sent. On update, a stored mode is kept unless this flag contradicts it (false clears trust, true sets trust). Echoing false does not clear validate.")
+    trust_mode: Optional[StrictStr] = Field(default=None, description="How email addresses from this connection are trusted for account merging. none never merges on email alone; validate sends a one-time code to the address before it merges with an existing user, and before it creates a new user when is_strict_mode is false; trust merges immediately. On a connection that an organization owns, trust acts as validate, because an admin of that organization can change its identity provider in the self-serve portal.")
+    is_passkey_allowed: Optional[StrictBool] = Field(default=None, description="Allow passkeys for users of this connection. When true, users are offered passkey setup after signing in with this connection (required when the passkey policy is mandatory), and a passkey sign-in is not sent to this connection by home realm for a user who has signed in with this connection before (for a connection an organization owns, also only for its members); anyone else signs in through the connection once. A passkey sign-in does not contact the identity provider, so disabling a user there does not stop it; remove the user's passkeys in Kinde as well. Defaults to false.")
+    is_enable_login_hint: Optional[StrictBool] = Field(default=None, description="Send the user's email address to the IdP as login_hint, so the IdP can skip account selection when the user is signed in to more than one account. On a sign-in that starts at Kinde, this is the email address the application sent as login_hint, and it is not sent when the user signs in with a different email address. On an IdP-initiated sign-in, it is the email address from the SAML response. It applies whether or not IdP-initiated SSO is enabled for the connection. Defaults to false.")
+    __properties: ClassVar[List[str]] = ["home_realm_domains", "saml_entity_id", "saml_idp_metadata_url", "saml_idp_metadata_xml", "saml_sign_in_url", "sign_request_algorithm", "protocol_binding", "name_id_format", "saml_email_key_attr", "saml_user_id_key_attr", "saml_first_name_key_attr", "saml_last_name_key_attr", "is_create_missing_user", "is_force_show_sso_button", "sso_button_display", "upstream_params", "saml_signing_certificate", "saml_signing_private_key", "is_enable_idp_initiated_sso", "is_auto_join_organization_enabled", "is_use_custom_domain", "is_trusted", "trust_mode", "is_passkey_allowed", "is_enable_login_hint"]
 
     @field_validator('sign_request_algorithm')
     def sign_request_algorithm_validate_enum(cls, value):
@@ -77,6 +82,26 @@ class CreateConnectionRequestOptionsOneOf2(BaseModel):
 
         if value not in set(['Persistent', 'Transient', 'Email address', 'Unspecified']):
             raise ValueError("must be one of enum values ('Persistent', 'Transient', 'Email address', 'Unspecified')")
+        return value
+
+    @field_validator('sso_button_display')
+    def sso_button_display_validate_enum(cls, value):
+        """Validates the enum"""
+        if value is None:
+            return value
+
+        if value not in set(['auto', 'show', 'hide']):
+            raise ValueError("must be one of enum values ('auto', 'show', 'hide')")
+        return value
+
+    @field_validator('trust_mode')
+    def trust_mode_validate_enum(cls, value):
+        """Validates the enum"""
+        if value is None:
+            return value
+
+        if value not in set(['none', 'validate', 'trust']):
+            raise ValueError("must be one of enum values ('none', 'validate', 'trust')")
         return value
 
     model_config = ConfigDict(
@@ -144,12 +169,17 @@ class CreateConnectionRequestOptionsOneOf2(BaseModel):
             "saml_last_name_key_attr": obj.get("saml_last_name_key_attr"),
             "is_create_missing_user": obj.get("is_create_missing_user"),
             "is_force_show_sso_button": obj.get("is_force_show_sso_button"),
+            "sso_button_display": obj.get("sso_button_display"),
             "upstream_params": obj.get("upstream_params"),
             "saml_signing_certificate": obj.get("saml_signing_certificate"),
             "saml_signing_private_key": obj.get("saml_signing_private_key"),
+            "is_enable_idp_initiated_sso": obj.get("is_enable_idp_initiated_sso"),
             "is_auto_join_organization_enabled": obj.get("is_auto_join_organization_enabled"),
             "is_use_custom_domain": obj.get("is_use_custom_domain"),
-            "is_trusted": obj.get("is_trusted")
+            "is_trusted": obj.get("is_trusted"),
+            "trust_mode": obj.get("trust_mode"),
+            "is_passkey_allowed": obj.get("is_passkey_allowed"),
+            "is_enable_login_hint": obj.get("is_enable_login_hint")
         })
         return _obj
 

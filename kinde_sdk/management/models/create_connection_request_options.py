@@ -21,15 +21,16 @@ from typing import Any, List, Optional
 from kinde_sdk.management.models.create_connection_request_options_one_of import CreateConnectionRequestOptionsOneOf
 from kinde_sdk.management.models.create_connection_request_options_one_of1 import CreateConnectionRequestOptionsOneOf1
 from kinde_sdk.management.models.create_connection_request_options_one_of2 import CreateConnectionRequestOptionsOneOf2
+from kinde_sdk.management.models.create_connection_request_options_one_of3 import CreateConnectionRequestOptionsOneOf3
 from pydantic import StrictStr, Field
 from typing import Union, List, Set, Optional, Dict
 from typing_extensions import Literal, Self
 
-CREATECONNECTIONREQUESTOPTIONS_ONE_OF_SCHEMAS = ["CreateConnectionRequestOptionsOneOf", "CreateConnectionRequestOptionsOneOf1", "CreateConnectionRequestOptionsOneOf2"]
+CREATECONNECTIONREQUESTOPTIONS_ONE_OF_SCHEMAS = ["CreateConnectionRequestOptionsOneOf", "CreateConnectionRequestOptionsOneOf1", "CreateConnectionRequestOptionsOneOf2", "CreateConnectionRequestOptionsOneOf3"]
 
 class CreateConnectionRequestOptions(BaseModel):
     """
-    CreateConnectionRequestOptions
+    Connection options for the strategy. For SAML, Microsoft Entra ID (OAuth 2.0) and OpenID Connect strategies, an option not listed for the strategy is rejected with INVALID_OPTIONS.
     """
     # data type: CreateConnectionRequestOptionsOneOf
     oneof_schema_1_validator: Optional[CreateConnectionRequestOptionsOneOf] = None
@@ -37,8 +38,10 @@ class CreateConnectionRequestOptions(BaseModel):
     oneof_schema_2_validator: Optional[CreateConnectionRequestOptionsOneOf1] = None
     # data type: CreateConnectionRequestOptionsOneOf2
     oneof_schema_3_validator: Optional[CreateConnectionRequestOptionsOneOf2] = None
-    actual_instance: Optional[Union[CreateConnectionRequestOptionsOneOf, CreateConnectionRequestOptionsOneOf1, CreateConnectionRequestOptionsOneOf2]] = None
-    one_of_schemas: Set[str] = { "CreateConnectionRequestOptionsOneOf", "CreateConnectionRequestOptionsOneOf1", "CreateConnectionRequestOptionsOneOf2" }
+    # data type: CreateConnectionRequestOptionsOneOf3
+    oneof_schema_4_validator: Optional[CreateConnectionRequestOptionsOneOf3] = None
+    actual_instance: Optional[Union[CreateConnectionRequestOptionsOneOf, CreateConnectionRequestOptionsOneOf1, CreateConnectionRequestOptionsOneOf2, CreateConnectionRequestOptionsOneOf3]] = None
+    one_of_schemas: Set[str] = { "CreateConnectionRequestOptionsOneOf", "CreateConnectionRequestOptionsOneOf1", "CreateConnectionRequestOptionsOneOf2", "CreateConnectionRequestOptionsOneOf3" }
 
     model_config = ConfigDict(
         validate_assignment=True,
@@ -76,12 +79,17 @@ class CreateConnectionRequestOptions(BaseModel):
             error_messages.append(f"Error! Input type `{type(v)}` is not `CreateConnectionRequestOptionsOneOf2`")
         else:
             match += 1
+        # validate data type: CreateConnectionRequestOptionsOneOf3
+        if not isinstance(v, CreateConnectionRequestOptionsOneOf3):
+            error_messages.append(f"Error! Input type `{type(v)}` is not `CreateConnectionRequestOptionsOneOf3`")
+        else:
+            match += 1
         if match > 1:
             # more than 1 match
-            raise ValueError("Multiple matches found when setting `actual_instance` in CreateConnectionRequestOptions with oneOf schemas: CreateConnectionRequestOptionsOneOf, CreateConnectionRequestOptionsOneOf1, CreateConnectionRequestOptionsOneOf2. Details: " + ", ".join(error_messages))
+            raise ValueError("Multiple matches found when setting `actual_instance` in CreateConnectionRequestOptions with oneOf schemas: CreateConnectionRequestOptionsOneOf, CreateConnectionRequestOptionsOneOf1, CreateConnectionRequestOptionsOneOf2, CreateConnectionRequestOptionsOneOf3. Details: " + ", ".join(error_messages))
         elif match == 0:
             # no match
-            raise ValueError("No match found when setting `actual_instance` in CreateConnectionRequestOptions with oneOf schemas: CreateConnectionRequestOptionsOneOf, CreateConnectionRequestOptionsOneOf1, CreateConnectionRequestOptionsOneOf2. Details: " + ", ".join(error_messages))
+            raise ValueError("No match found when setting `actual_instance` in CreateConnectionRequestOptions with oneOf schemas: CreateConnectionRequestOptionsOneOf, CreateConnectionRequestOptionsOneOf1, CreateConnectionRequestOptionsOneOf2, CreateConnectionRequestOptionsOneOf3. Details: " + ", ".join(error_messages))
         else:
             return v
 
@@ -114,13 +122,19 @@ class CreateConnectionRequestOptions(BaseModel):
             match += 1
         except (ValidationError, ValueError) as e:
             error_messages.append(str(e))
+        # deserialize data into CreateConnectionRequestOptionsOneOf3
+        try:
+            instance.actual_instance = CreateConnectionRequestOptionsOneOf3.from_json(json_str)
+            match += 1
+        except (ValidationError, ValueError) as e:
+            error_messages.append(str(e))
 
         if match > 1:
             # more than 1 match
-            raise ValueError("Multiple matches found when deserializing the JSON string into CreateConnectionRequestOptions with oneOf schemas: CreateConnectionRequestOptionsOneOf, CreateConnectionRequestOptionsOneOf1, CreateConnectionRequestOptionsOneOf2. Details: " + ", ".join(error_messages))
+            raise ValueError("Multiple matches found when deserializing the JSON string into CreateConnectionRequestOptions with oneOf schemas: CreateConnectionRequestOptionsOneOf, CreateConnectionRequestOptionsOneOf1, CreateConnectionRequestOptionsOneOf2, CreateConnectionRequestOptionsOneOf3. Details: " + ", ".join(error_messages))
         elif match == 0:
             # no match
-            raise ValueError("No match found when deserializing the JSON string into CreateConnectionRequestOptions with oneOf schemas: CreateConnectionRequestOptionsOneOf, CreateConnectionRequestOptionsOneOf1, CreateConnectionRequestOptionsOneOf2. Details: " + ", ".join(error_messages))
+            raise ValueError("No match found when deserializing the JSON string into CreateConnectionRequestOptions with oneOf schemas: CreateConnectionRequestOptionsOneOf, CreateConnectionRequestOptionsOneOf1, CreateConnectionRequestOptionsOneOf2, CreateConnectionRequestOptionsOneOf3. Details: " + ", ".join(error_messages))
         else:
             return instance
 
@@ -134,7 +148,7 @@ class CreateConnectionRequestOptions(BaseModel):
         else:
             return json.dumps(self.actual_instance)
 
-    def to_dict(self) -> Optional[Union[Dict[str, Any], CreateConnectionRequestOptionsOneOf, CreateConnectionRequestOptionsOneOf1, CreateConnectionRequestOptionsOneOf2]]:
+    def to_dict(self) -> Optional[Union[Dict[str, Any], CreateConnectionRequestOptionsOneOf, CreateConnectionRequestOptionsOneOf1, CreateConnectionRequestOptionsOneOf2, CreateConnectionRequestOptionsOneOf3]]:
         """Returns the dict representation of the actual instance"""
         if self.actual_instance is None:
             return None

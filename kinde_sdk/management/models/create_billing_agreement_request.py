@@ -18,7 +18,7 @@ import pprint
 import re  # noqa: F401
 import json
 
-from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictStr
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, StrictStr
 from typing import Any, ClassVar, Dict, List, Optional
 from typing import Optional, Set
 from typing_extensions import Self
@@ -28,10 +28,12 @@ class CreateBillingAgreementRequest(BaseModel):
     CreateBillingAgreementRequest
     """ # noqa: E501
     customer_id: StrictStr = Field(description="The ID of the billing customer to create a new agreement for")
-    plan_code: StrictStr = Field(description="The code of the billing plan the new agreement will be based on")
+    plan_code: StrictStr = Field(description="The code of the billing plan the new agreement will be based on. The plan can be in a different billing group from the customer's current agreement, but it must match the customer type (organization or user).")
+    plan_version: Optional[StrictInt] = Field(default=None, description="Published version number to assign. Omit it to assign the latest version. Posting the customer's current plan_code does not move them onto a newer version. Name a different published version to do that. Unknown versions, and versions that were never published, return PLAN_VERSION_NOT_FOUND. ")
     is_invoice_now: Optional[StrictBool] = Field(default=None, description="Generate a final invoice for any un-invoiced metered usage.")
     is_prorate: Optional[StrictBool] = Field(default=None, description="Generate a proration invoice item that credits remaining unused features.")
-    __properties: ClassVar[List[str]] = ["customer_id", "plan_code", "is_invoice_now", "is_prorate"]
+    skip_trial: Optional[StrictBool] = Field(default=None, description="When true, the new agreement starts paid even if the plan has a trial. Omit it, or send false, to apply the plan's trial. A repeat trial is not refused unless this is true. Self-serve portal signups are separate and do not start a second trial. ")
+    __properties: ClassVar[List[str]] = ["customer_id", "plan_code", "plan_version", "is_invoice_now", "is_prorate", "skip_trial"]
 
     model_config = ConfigDict(
         populate_by_name=True,
@@ -72,6 +74,11 @@ class CreateBillingAgreementRequest(BaseModel):
             exclude=excluded_fields,
             exclude_none=True,
         )
+        # set to None if plan_version (nullable) is None
+        # and model_fields_set contains the field
+        if self.plan_version is None and "plan_version" in self.model_fields_set:
+            _dict['plan_version'] = None
+
         return _dict
 
     @classmethod
@@ -86,8 +93,10 @@ class CreateBillingAgreementRequest(BaseModel):
         _obj = cls.model_validate({
             "customer_id": obj.get("customer_id"),
             "plan_code": obj.get("plan_code"),
+            "plan_version": obj.get("plan_version"),
             "is_invoice_now": obj.get("is_invoice_now"),
-            "is_prorate": obj.get("is_prorate")
+            "is_prorate": obj.get("is_prorate"),
+            "skip_trial": obj.get("skip_trial")
         })
         return _obj
 

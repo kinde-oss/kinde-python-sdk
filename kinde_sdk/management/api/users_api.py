@@ -76,7 +76,7 @@ class UsersApi:
     ) -> CreateUserResponse:
         """Create user
 
-        Creates a user record and optionally zero or more identities for the user. An example identity could be the email address of the user.  <div>   <code>create:users</code> </div> 
+        Creates a user record and optionally zero or more identities for the user. An example identity could be the email address of the user.  Users cannot be created in an organization managed by directory sync (`ORGANIZATION_MANAGED_BY_DIRECTORY_SYNC`); user and role changes for those organizations must be made in the upstream identity provider. If `organization_code` is omitted, this also applies to the default registration organization.  <div>   <code>create:users</code> </div> 
 
         :param create_user_request: The details of the user to create.
         :type create_user_request: CreateUserRequest
@@ -146,7 +146,7 @@ class UsersApi:
     ) -> ApiResponse[CreateUserResponse]:
         """Create user
 
-        Creates a user record and optionally zero or more identities for the user. An example identity could be the email address of the user.  <div>   <code>create:users</code> </div> 
+        Creates a user record and optionally zero or more identities for the user. An example identity could be the email address of the user.  Users cannot be created in an organization managed by directory sync (`ORGANIZATION_MANAGED_BY_DIRECTORY_SYNC`); user and role changes for those organizations must be made in the upstream identity provider. If `organization_code` is omitted, this also applies to the default registration organization.  <div>   <code>create:users</code> </div> 
 
         :param create_user_request: The details of the user to create.
         :type create_user_request: CreateUserRequest
@@ -216,7 +216,7 @@ class UsersApi:
     ) -> RESTResponseType:
         """Create user
 
-        Creates a user record and optionally zero or more identities for the user. An example identity could be the email address of the user.  <div>   <code>create:users</code> </div> 
+        Creates a user record and optionally zero or more identities for the user. An example identity could be the email address of the user.  Users cannot be created in an organization managed by directory sync (`ORGANIZATION_MANAGED_BY_DIRECTORY_SYNC`); user and role changes for those organizations must be made in the upstream identity provider. If `organization_code` is omitted, this also applies to the default registration organization.  <div>   <code>create:users</code> </div> 
 
         :param create_user_request: The details of the user to create.
         :type create_user_request: CreateUserRequest
@@ -360,7 +360,7 @@ class UsersApi:
     ) -> CreateUserBillingCustomerResponse:
         """Create user billing customer
 
-        Creates a billing customer for a user in an organization, and assigns a published user billing plan.  This mirrors the admin \"Start billing customer\" action on the user billing page.  At most one billing customer is created per user in an organization. If one already exists, the request fails with `BILLING_CUSTOMER_EXISTS`. Concurrent creates that both pass the existence check before either finishes may both return success with the same customer and agreement ids (onboarding reuses the row created under the advisory lock).  <div>   <code>create:user_billing_customers</code> </div> 
+        Creates a billing customer for a user in an organization, and assigns a published user billing plan.  This mirrors the admin \"Start billing customer\" action on the user billing page.  If the plan has charges, its subscription is billed by invoice, and the user is not asked for a card when they sign in. This includes the default plan, when `billing_plan_code` is omitted. For a plan paid by card, create the billing customer on a free plan, then [create a billing agreement](https://docs.kinde.com/kinde-apis/management/#tag/billing-agreements/post/api/v1/billing/agreements/) with the paid plan. See [Assign a plan via the Kinde Management API](https://docs.kinde.com/billing/billing-user-experience/customize-billing-pages/#option-3-assign-a-plan-via-the-kinde-management-api).  At most one billing customer is created per user in an organization. If one already exists, the request fails with `BILLING_CUSTOMER_EXISTS`. Concurrent creates that both pass the existence check before either finishes may both return success with the same customer and agreement ids (onboarding reuses the row created under the advisory lock).  <div>   <code>create:user_billing_customers</code> </div> 
 
         :param user_id: The user's ID. (required)
         :type user_id: str
@@ -434,7 +434,7 @@ class UsersApi:
     ) -> ApiResponse[CreateUserBillingCustomerResponse]:
         """Create user billing customer
 
-        Creates a billing customer for a user in an organization, and assigns a published user billing plan.  This mirrors the admin \"Start billing customer\" action on the user billing page.  At most one billing customer is created per user in an organization. If one already exists, the request fails with `BILLING_CUSTOMER_EXISTS`. Concurrent creates that both pass the existence check before either finishes may both return success with the same customer and agreement ids (onboarding reuses the row created under the advisory lock).  <div>   <code>create:user_billing_customers</code> </div> 
+        Creates a billing customer for a user in an organization, and assigns a published user billing plan.  This mirrors the admin \"Start billing customer\" action on the user billing page.  If the plan has charges, its subscription is billed by invoice, and the user is not asked for a card when they sign in. This includes the default plan, when `billing_plan_code` is omitted. For a plan paid by card, create the billing customer on a free plan, then [create a billing agreement](https://docs.kinde.com/kinde-apis/management/#tag/billing-agreements/post/api/v1/billing/agreements/) with the paid plan. See [Assign a plan via the Kinde Management API](https://docs.kinde.com/billing/billing-user-experience/customize-billing-pages/#option-3-assign-a-plan-via-the-kinde-management-api).  At most one billing customer is created per user in an organization. If one already exists, the request fails with `BILLING_CUSTOMER_EXISTS`. Concurrent creates that both pass the existence check before either finishes may both return success with the same customer and agreement ids (onboarding reuses the row created under the advisory lock).  <div>   <code>create:user_billing_customers</code> </div> 
 
         :param user_id: The user's ID. (required)
         :type user_id: str
@@ -508,7 +508,7 @@ class UsersApi:
     ) -> RESTResponseType:
         """Create user billing customer
 
-        Creates a billing customer for a user in an organization, and assigns a published user billing plan.  This mirrors the admin \"Start billing customer\" action on the user billing page.  At most one billing customer is created per user in an organization. If one already exists, the request fails with `BILLING_CUSTOMER_EXISTS`. Concurrent creates that both pass the existence check before either finishes may both return success with the same customer and agreement ids (onboarding reuses the row created under the advisory lock).  <div>   <code>create:user_billing_customers</code> </div> 
+        Creates a billing customer for a user in an organization, and assigns a published user billing plan.  This mirrors the admin \"Start billing customer\" action on the user billing page.  If the plan has charges, its subscription is billed by invoice, and the user is not asked for a card when they sign in. This includes the default plan, when `billing_plan_code` is omitted. For a plan paid by card, create the billing customer on a free plan, then [create a billing agreement](https://docs.kinde.com/kinde-apis/management/#tag/billing-agreements/post/api/v1/billing/agreements/) with the paid plan. See [Assign a plan via the Kinde Management API](https://docs.kinde.com/billing/billing-user-experience/customize-billing-pages/#option-3-assign-a-plan-via-the-kinde-management-api).  At most one billing customer is created per user in an organization. If one already exists, the request fails with `BILLING_CUSTOMER_EXISTS`. Concurrent creates that both pass the existence check before either finishes may both return success with the same customer and agreement ids (onboarding reuses the row created under the advisory lock).  <div>   <code>create:user_billing_customers</code> </div> 
 
         :param user_id: The user's ID. (required)
         :type user_id: str
@@ -659,7 +659,7 @@ class UsersApi:
     ) -> CreateIdentityResponse:
         """Create identity
 
-        Creates an identity for a user.  <div>   <code>create:user_identities</code> </div> 
+        Creates an identity for a user.  Identities cannot be added to a user managed by directory sync (`USER_MANAGED_BY_DIRECTORY_SYNC`); user and role changes must be made in the upstream identity provider.  Adding an `enterprise` identity pre-provisions the user for that connection and replaces all of their other identities. A user with an enterprise identity cannot be given any other identity (`CANNOT_ADD_ENTERPRISE_USER_IDENTITY`).  <div>   <code>create:user_identities</code> </div> 
 
         :param user_id: The user's ID. (required)
         :type user_id: str
@@ -733,7 +733,7 @@ class UsersApi:
     ) -> ApiResponse[CreateIdentityResponse]:
         """Create identity
 
-        Creates an identity for a user.  <div>   <code>create:user_identities</code> </div> 
+        Creates an identity for a user.  Identities cannot be added to a user managed by directory sync (`USER_MANAGED_BY_DIRECTORY_SYNC`); user and role changes must be made in the upstream identity provider.  Adding an `enterprise` identity pre-provisions the user for that connection and replaces all of their other identities. A user with an enterprise identity cannot be given any other identity (`CANNOT_ADD_ENTERPRISE_USER_IDENTITY`).  <div>   <code>create:user_identities</code> </div> 
 
         :param user_id: The user's ID. (required)
         :type user_id: str
@@ -807,7 +807,7 @@ class UsersApi:
     ) -> RESTResponseType:
         """Create identity
 
-        Creates an identity for a user.  <div>   <code>create:user_identities</code> </div> 
+        Creates an identity for a user.  Identities cannot be added to a user managed by directory sync (`USER_MANAGED_BY_DIRECTORY_SYNC`); user and role changes must be made in the upstream identity provider.  Adding an `enterprise` identity pre-provisions the user for that connection and replaces all of their other identities. A user with an enterprise identity cannot be given any other identity (`CANNOT_ADD_ENTERPRISE_USER_IDENTITY`).  <div>   <code>create:user_identities</code> </div> 
 
         :param user_id: The user's ID. (required)
         :type user_id: str
@@ -958,7 +958,7 @@ class UsersApi:
     ) -> SuccessResponse:
         """Delete user
 
-        Delete a user record.  <div>   <code>delete:users</code> </div> 
+        Delete a user record.  Users managed by directory sync cannot be deleted (`USER_MANAGED_BY_DIRECTORY_SYNC`); user and role changes must be made in the upstream identity provider.  <div>   <code>delete:users</code> </div> 
 
         :param id: The user's id. (required)
         :type id: str
@@ -1032,7 +1032,7 @@ class UsersApi:
     ) -> ApiResponse[SuccessResponse]:
         """Delete user
 
-        Delete a user record.  <div>   <code>delete:users</code> </div> 
+        Delete a user record.  Users managed by directory sync cannot be deleted (`USER_MANAGED_BY_DIRECTORY_SYNC`); user and role changes must be made in the upstream identity provider.  <div>   <code>delete:users</code> </div> 
 
         :param id: The user's id. (required)
         :type id: str
@@ -1106,7 +1106,7 @@ class UsersApi:
     ) -> RESTResponseType:
         """Delete user
 
-        Delete a user record.  <div>   <code>delete:users</code> </div> 
+        Delete a user record.  Users managed by directory sync cannot be deleted (`USER_MANAGED_BY_DIRECTORY_SYNC`); user and role changes must be made in the upstream identity provider.  <div>   <code>delete:users</code> </div> 
 
         :param id: The user's id. (required)
         :type id: str
@@ -4180,7 +4180,7 @@ class UsersApi:
     ) -> SuccessResponse:
         """Set User password
 
-        Set user password.  <div>   <code>update:user_passwords</code> </div> 
+        Set user password.  Passwords cannot be set on a user managed by directory sync (`USER_MANAGED_BY_DIRECTORY_SYNC`); user and role changes must be made in the upstream identity provider.  <div>   <code>update:user_passwords</code> </div> 
 
         :param user_id: The identifier for the user (required)
         :type user_id: str
@@ -4254,7 +4254,7 @@ class UsersApi:
     ) -> ApiResponse[SuccessResponse]:
         """Set User password
 
-        Set user password.  <div>   <code>update:user_passwords</code> </div> 
+        Set user password.  Passwords cannot be set on a user managed by directory sync (`USER_MANAGED_BY_DIRECTORY_SYNC`); user and role changes must be made in the upstream identity provider.  <div>   <code>update:user_passwords</code> </div> 
 
         :param user_id: The identifier for the user (required)
         :type user_id: str
@@ -4328,7 +4328,7 @@ class UsersApi:
     ) -> RESTResponseType:
         """Set User password
 
-        Set user password.  <div>   <code>update:user_passwords</code> </div> 
+        Set user password.  Passwords cannot be set on a user managed by directory sync (`USER_MANAGED_BY_DIRECTORY_SYNC`); user and role changes must be made in the upstream identity provider.  <div>   <code>update:user_passwords</code> </div> 
 
         :param user_id: The identifier for the user (required)
         :type user_id: str
@@ -4479,7 +4479,7 @@ class UsersApi:
     ) -> UpdateUserResponse:
         """Update user
 
-        Update a user record.  When `given_name` or `family_name` is updated and the user is the owner of a family billing customer, the change is also propagated to the corresponding billing customer details.  <div>   <code>update:users</code> </div> 
+        Update a user record.  When `given_name` or `family_name` is updated and the user is the owner of a family billing customer, the change is also propagated to the corresponding billing customer details.  Users managed by directory sync cannot be updated (`USER_MANAGED_BY_DIRECTORY_SYNC`); user and role changes must be made in the upstream identity provider.  <div>   <code>update:users</code> </div> 
 
         :param id: The user's id. (required)
         :type id: str
@@ -4553,7 +4553,7 @@ class UsersApi:
     ) -> ApiResponse[UpdateUserResponse]:
         """Update user
 
-        Update a user record.  When `given_name` or `family_name` is updated and the user is the owner of a family billing customer, the change is also propagated to the corresponding billing customer details.  <div>   <code>update:users</code> </div> 
+        Update a user record.  When `given_name` or `family_name` is updated and the user is the owner of a family billing customer, the change is also propagated to the corresponding billing customer details.  Users managed by directory sync cannot be updated (`USER_MANAGED_BY_DIRECTORY_SYNC`); user and role changes must be made in the upstream identity provider.  <div>   <code>update:users</code> </div> 
 
         :param id: The user's id. (required)
         :type id: str
@@ -4627,7 +4627,7 @@ class UsersApi:
     ) -> RESTResponseType:
         """Update user
 
-        Update a user record.  When `given_name` or `family_name` is updated and the user is the owner of a family billing customer, the change is also propagated to the corresponding billing customer details.  <div>   <code>update:users</code> </div> 
+        Update a user record.  When `given_name` or `family_name` is updated and the user is the owner of a family billing customer, the change is also propagated to the corresponding billing customer details.  Users managed by directory sync cannot be updated (`USER_MANAGED_BY_DIRECTORY_SYNC`); user and role changes must be made in the upstream identity provider.  <div>   <code>update:users</code> </div> 
 
         :param id: The user's id. (required)
         :type id: str
@@ -5366,7 +5366,7 @@ class UsersApi:
         self,
         user_id: Annotated[StrictStr, Field(description="The identifier for the user")],
         property_key: Annotated[StrictStr, Field(description="The identifier for the property")],
-        value: Annotated[StrictStr, Field(description="The new property value")],
+        value: Annotated[StrictStr, Field(description="The new property value. Send an empty string to unset the property, so it reads back as not set.")],
         _request_timeout: Union[
             None,
             Annotated[StrictFloat, Field(gt=0)],
@@ -5388,7 +5388,7 @@ class UsersApi:
         :type user_id: str
         :param property_key: The identifier for the property (required)
         :type property_key: str
-        :param value: The new property value (required)
+        :param value: The new property value. Send an empty string to unset the property, so it reads back as not set. (required)
         :type value: str
         :param _request_timeout: timeout setting for this request. If one
                                  number provided, it will be total request
@@ -5444,7 +5444,7 @@ class UsersApi:
         self,
         user_id: Annotated[StrictStr, Field(description="The identifier for the user")],
         property_key: Annotated[StrictStr, Field(description="The identifier for the property")],
-        value: Annotated[StrictStr, Field(description="The new property value")],
+        value: Annotated[StrictStr, Field(description="The new property value. Send an empty string to unset the property, so it reads back as not set.")],
         _request_timeout: Union[
             None,
             Annotated[StrictFloat, Field(gt=0)],
@@ -5466,7 +5466,7 @@ class UsersApi:
         :type user_id: str
         :param property_key: The identifier for the property (required)
         :type property_key: str
-        :param value: The new property value (required)
+        :param value: The new property value. Send an empty string to unset the property, so it reads back as not set. (required)
         :type value: str
         :param _request_timeout: timeout setting for this request. If one
                                  number provided, it will be total request
@@ -5522,7 +5522,7 @@ class UsersApi:
         self,
         user_id: Annotated[StrictStr, Field(description="The identifier for the user")],
         property_key: Annotated[StrictStr, Field(description="The identifier for the property")],
-        value: Annotated[StrictStr, Field(description="The new property value")],
+        value: Annotated[StrictStr, Field(description="The new property value. Send an empty string to unset the property, so it reads back as not set.")],
         _request_timeout: Union[
             None,
             Annotated[StrictFloat, Field(gt=0)],
@@ -5544,7 +5544,7 @@ class UsersApi:
         :type user_id: str
         :param property_key: The identifier for the property (required)
         :type property_key: str
-        :param value: The new property value (required)
+        :param value: The new property value. Send an empty string to unset the property, so it reads back as not set. (required)
         :type value: str
         :param _request_timeout: timeout setting for this request. If one
                                  number provided, it will be total request

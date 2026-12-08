@@ -29,12 +29,12 @@ class Identity(BaseModel):
     """ # noqa: E501
     id: Optional[StrictStr] = Field(default=None, description="The unique ID for the identity")
     type: Optional[StrictStr] = Field(default=None, description="The type of identity")
-    is_confirmed: Optional[StrictBool] = Field(default=None, description="Whether the identity is confirmed")
+    is_confirmed: Optional[StrictBool] = Field(default=None, description="Whether the identity is confirmed. Null for identity types that do not record confirmation, such as username.")
     created_on: Optional[StrictStr] = Field(default=None, description="Date of user creation in ISO 8601 format")
-    last_login_on: Optional[StrictStr] = Field(default=None, description="Date of last login in ISO 8601 format")
+    last_login_on: Optional[StrictStr] = Field(default=None, description="Date of last login in ISO 8601 format. Null if the identity has never been used to sign in.")
     total_logins: Optional[StrictInt] = None
     name: Optional[StrictStr] = Field(default=None, description="The value of the identity")
-    email: Optional[StrictStr] = Field(default=None, description="The associated email of the identity")
+    email: Optional[StrictStr] = Field(default=None, description="The associated email of the identity. Null for phone and username identities.")
     connection_id: Optional[StrictStr] = Field(default=None, description="The social or enterprise connection ID associated with the identity. Null for email, phone, username, and passkey identities.")
     is_primary: Optional[StrictBool] = Field(default=None, description="Whether the identity is the primary identity for the user")
     __properties: ClassVar[List[str]] = ["id", "type", "is_confirmed", "created_on", "last_login_on", "total_logins", "name", "email", "connection_id", "is_primary"]
@@ -78,6 +78,21 @@ class Identity(BaseModel):
             exclude=excluded_fields,
             exclude_none=True,
         )
+        # set to None if is_confirmed (nullable) is None
+        # and model_fields_set contains the field
+        if self.is_confirmed is None and "is_confirmed" in self.model_fields_set:
+            _dict['is_confirmed'] = None
+
+        # set to None if last_login_on (nullable) is None
+        # and model_fields_set contains the field
+        if self.last_login_on is None and "last_login_on" in self.model_fields_set:
+            _dict['last_login_on'] = None
+
+        # set to None if email (nullable) is None
+        # and model_fields_set contains the field
+        if self.email is None and "email" in self.model_fields_set:
+            _dict['email'] = None
+
         # set to None if connection_id (nullable) is None
         # and model_fields_set contains the field
         if self.connection_id is None and "connection_id" in self.model_fields_set:

@@ -17,10 +17,11 @@ from pydantic import validate_call, Field, StrictFloat, StrictStr, StrictInt
 from typing import Any, Dict, List, Optional, Tuple, Union
 from typing_extensions import Annotated
 
-from pydantic import Field, StrictInt, StrictStr
+from pydantic import Field, StrictInt, StrictStr, field_validator
 from typing import Optional
 from typing_extensions import Annotated
 from kinde_sdk.management.models.create_billing_agreement_request import CreateBillingAgreementRequest
+from kinde_sdk.management.models.delete_billing_agreement200_response import DeleteBillingAgreement200Response
 from kinde_sdk.management.models.get_billing_agreements_response import GetBillingAgreementsResponse
 from kinde_sdk.management.models.success_response import SuccessResponse
 
@@ -61,7 +62,7 @@ class BillingAgreementsApi:
     ) -> SuccessResponse:
         """Create billing agreement
 
-        Creates a new billing agreement based on the plan code passed, and cancels the customer's existing agreements  <div>   <code>create:billing_agreements</code> </div> 
+        Creates a new billing agreement based on the plan code passed, and cancels the customer's existing agreements. Existing agreements are cancelled even if they belong to a different billing group. The new plan must be the same customer type as the customer (organization or user).  Changing plan starts a new subscription. One-time purchases stay on the previous agreement and are no longer current. Buying the same item on the new plan is a new purchase. This does not refund what was already paid.  `plan_version` selects a published version of `plan_code`. When it is omitted, the latest version is assigned. Posting the customer's current plan_code does not change their version. `plan_version` is required to move them onto a different published version.  <div>   <code>create:billing_agreements</code> </div> 
 
         :param create_billing_agreement_request: New agreement request values (required)
         :type create_billing_agreement_request: CreateBillingAgreementRequest
@@ -131,7 +132,7 @@ class BillingAgreementsApi:
     ) -> ApiResponse[SuccessResponse]:
         """Create billing agreement
 
-        Creates a new billing agreement based on the plan code passed, and cancels the customer's existing agreements  <div>   <code>create:billing_agreements</code> </div> 
+        Creates a new billing agreement based on the plan code passed, and cancels the customer's existing agreements. Existing agreements are cancelled even if they belong to a different billing group. The new plan must be the same customer type as the customer (organization or user).  Changing plan starts a new subscription. One-time purchases stay on the previous agreement and are no longer current. Buying the same item on the new plan is a new purchase. This does not refund what was already paid.  `plan_version` selects a published version of `plan_code`. When it is omitted, the latest version is assigned. Posting the customer's current plan_code does not change their version. `plan_version` is required to move them onto a different published version.  <div>   <code>create:billing_agreements</code> </div> 
 
         :param create_billing_agreement_request: New agreement request values (required)
         :type create_billing_agreement_request: CreateBillingAgreementRequest
@@ -201,7 +202,7 @@ class BillingAgreementsApi:
     ) -> RESTResponseType:
         """Create billing agreement
 
-        Creates a new billing agreement based on the plan code passed, and cancels the customer's existing agreements  <div>   <code>create:billing_agreements</code> </div> 
+        Creates a new billing agreement based on the plan code passed, and cancels the customer's existing agreements. Existing agreements are cancelled even if they belong to a different billing group. The new plan must be the same customer type as the customer (organization or user).  Changing plan starts a new subscription. One-time purchases stay on the previous agreement and are no longer current. Buying the same item on the new plan is a new purchase. This does not refund what was already paid.  `plan_version` selects a published version of `plan_code`. When it is omitted, the latest version is assigned. Posting the customer's current plan_code does not change their version. `plan_version` is required to move them onto a different published version.  <div>   <code>create:billing_agreements</code> </div> 
 
         :param create_billing_agreement_request: New agreement request values (required)
         :type create_billing_agreement_request: CreateBillingAgreementRequest
@@ -310,6 +311,294 @@ class BillingAgreementsApi:
         return self.api_client.param_serialize(
             method='POST',
             resource_path='/api/v1/billing/agreements',
+            path_params=_path_params,
+            query_params=_query_params,
+            header_params=_header_params,
+            body=_body_params,
+            post_params=_form_params,
+            files=_files,
+            auth_settings=_auth_settings,
+            collection_formats=_collection_formats,
+            _host=_host,
+            _request_auth=_request_auth
+        )
+
+
+
+
+    @validate_call
+    def delete_billing_agreement(
+        self,
+        agreement_id: Annotated[StrictStr, Field(description="The ID of the billing agreement to cancel.")],
+        cancel_at: Annotated[Optional[StrictStr], Field(description="When the cancellation takes effect. Defaults to the cancellation timing of the plan version the customer agreed to. ")] = None,
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> DeleteBillingAgreement200Response:
+        """Cancel billing agreement
+
+        Cancels a billing agreement. The same action as Cancel plan in the self-serve portal and on the admin billing page.  When the cancellation takes effect is decided by `cancel_at`, or, when it is omitted, by the cancellation timing of the plan version the customer agreed to:  - `immediately` expires the agreement in Kinde (sets `expires_on`)   and cancels the linked billing-provider subscription when one   exists. The response code is `AGREEMENT_DELETED`. - `min_period_end` and `max_period_end` schedule the cancellation   for the end of the earliest or the latest billing period of the   subscription's charges. The agreement stays active, and the   customer keeps their entitlements, until `cancels_on`, which the   response returns with code `AGREEMENT_CANCELLATION_SCHEDULED`.   The scheduled cancellation can be taken back with   `DELETE /api/v1/billing/agreements/{agreement_id}/cancellation`   until then. Without a provider subscription the end of the   current billing cycle is used; with no known period end, or   one that has already passed or is less than 15 minutes away,   the agreement is cancelled immediately.  A scheduled cancellation is idempotent: a further request for the same agreement without `cancel_at`, or with a deferred value, answers `AGREEMENT_CANCELLATION_SCHEDULED` with the existing `cancels_on` before any other check and runs no workflow. `cancel_at=immediately` on a scheduled agreement ends it now.  One-time purchases stay on this agreement. Once it expires they are no longer current and do not appear on GET one-time purchases; for a scheduled cancellation that happens on `cancels_on`. This does not refund what was already paid.  Proration on cancellation follows the environment billing settings for both immediate and scheduled cancellations. Invoice-now applies to immediate cancellations only: a scheduled cancellation always receives the final period invoice, usage included, at the effective date. Neither can be overridden on this request.  If a live `user:plan_cancellation_request` workflow is attached, it runs first. A deny response returns HTTP 400 with `PLAN_CANCELLATION_BLOCKED_BY_WORKFLOW` and the agreement is not cancelled.  <div>   <code>delete:billing_agreements</code> </div> 
+
+        :param agreement_id: The ID of the billing agreement to cancel. (required)
+        :type agreement_id: str
+        :param cancel_at: When the cancellation takes effect. Defaults to the cancellation timing of the plan version the customer agreed to. 
+        :type cancel_at: str
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._delete_billing_agreement_serialize(
+            agreement_id=agreement_id,
+            cancel_at=cancel_at,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '200': "DeleteBillingAgreement200Response",
+            '400': "ErrorResponse",
+            '403': "ErrorResponse",
+            '429': "ErrorResponse",
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        response_data.read()
+        return self.api_client.response_deserialize(
+            response_data=response_data,
+            response_types_map=_response_types_map,
+        ).data
+
+
+    @validate_call
+    def delete_billing_agreement_with_http_info(
+        self,
+        agreement_id: Annotated[StrictStr, Field(description="The ID of the billing agreement to cancel.")],
+        cancel_at: Annotated[Optional[StrictStr], Field(description="When the cancellation takes effect. Defaults to the cancellation timing of the plan version the customer agreed to. ")] = None,
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> ApiResponse[DeleteBillingAgreement200Response]:
+        """Cancel billing agreement
+
+        Cancels a billing agreement. The same action as Cancel plan in the self-serve portal and on the admin billing page.  When the cancellation takes effect is decided by `cancel_at`, or, when it is omitted, by the cancellation timing of the plan version the customer agreed to:  - `immediately` expires the agreement in Kinde (sets `expires_on`)   and cancels the linked billing-provider subscription when one   exists. The response code is `AGREEMENT_DELETED`. - `min_period_end` and `max_period_end` schedule the cancellation   for the end of the earliest or the latest billing period of the   subscription's charges. The agreement stays active, and the   customer keeps their entitlements, until `cancels_on`, which the   response returns with code `AGREEMENT_CANCELLATION_SCHEDULED`.   The scheduled cancellation can be taken back with   `DELETE /api/v1/billing/agreements/{agreement_id}/cancellation`   until then. Without a provider subscription the end of the   current billing cycle is used; with no known period end, or   one that has already passed or is less than 15 minutes away,   the agreement is cancelled immediately.  A scheduled cancellation is idempotent: a further request for the same agreement without `cancel_at`, or with a deferred value, answers `AGREEMENT_CANCELLATION_SCHEDULED` with the existing `cancels_on` before any other check and runs no workflow. `cancel_at=immediately` on a scheduled agreement ends it now.  One-time purchases stay on this agreement. Once it expires they are no longer current and do not appear on GET one-time purchases; for a scheduled cancellation that happens on `cancels_on`. This does not refund what was already paid.  Proration on cancellation follows the environment billing settings for both immediate and scheduled cancellations. Invoice-now applies to immediate cancellations only: a scheduled cancellation always receives the final period invoice, usage included, at the effective date. Neither can be overridden on this request.  If a live `user:plan_cancellation_request` workflow is attached, it runs first. A deny response returns HTTP 400 with `PLAN_CANCELLATION_BLOCKED_BY_WORKFLOW` and the agreement is not cancelled.  <div>   <code>delete:billing_agreements</code> </div> 
+
+        :param agreement_id: The ID of the billing agreement to cancel. (required)
+        :type agreement_id: str
+        :param cancel_at: When the cancellation takes effect. Defaults to the cancellation timing of the plan version the customer agreed to. 
+        :type cancel_at: str
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._delete_billing_agreement_serialize(
+            agreement_id=agreement_id,
+            cancel_at=cancel_at,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '200': "DeleteBillingAgreement200Response",
+            '400': "ErrorResponse",
+            '403': "ErrorResponse",
+            '429': "ErrorResponse",
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        response_data.read()
+        return self.api_client.response_deserialize(
+            response_data=response_data,
+            response_types_map=_response_types_map,
+        )
+
+
+    @validate_call
+    def delete_billing_agreement_without_preload_content(
+        self,
+        agreement_id: Annotated[StrictStr, Field(description="The ID of the billing agreement to cancel.")],
+        cancel_at: Annotated[Optional[StrictStr], Field(description="When the cancellation takes effect. Defaults to the cancellation timing of the plan version the customer agreed to. ")] = None,
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> RESTResponseType:
+        """Cancel billing agreement
+
+        Cancels a billing agreement. The same action as Cancel plan in the self-serve portal and on the admin billing page.  When the cancellation takes effect is decided by `cancel_at`, or, when it is omitted, by the cancellation timing of the plan version the customer agreed to:  - `immediately` expires the agreement in Kinde (sets `expires_on`)   and cancels the linked billing-provider subscription when one   exists. The response code is `AGREEMENT_DELETED`. - `min_period_end` and `max_period_end` schedule the cancellation   for the end of the earliest or the latest billing period of the   subscription's charges. The agreement stays active, and the   customer keeps their entitlements, until `cancels_on`, which the   response returns with code `AGREEMENT_CANCELLATION_SCHEDULED`.   The scheduled cancellation can be taken back with   `DELETE /api/v1/billing/agreements/{agreement_id}/cancellation`   until then. Without a provider subscription the end of the   current billing cycle is used; with no known period end, or   one that has already passed or is less than 15 minutes away,   the agreement is cancelled immediately.  A scheduled cancellation is idempotent: a further request for the same agreement without `cancel_at`, or with a deferred value, answers `AGREEMENT_CANCELLATION_SCHEDULED` with the existing `cancels_on` before any other check and runs no workflow. `cancel_at=immediately` on a scheduled agreement ends it now.  One-time purchases stay on this agreement. Once it expires they are no longer current and do not appear on GET one-time purchases; for a scheduled cancellation that happens on `cancels_on`. This does not refund what was already paid.  Proration on cancellation follows the environment billing settings for both immediate and scheduled cancellations. Invoice-now applies to immediate cancellations only: a scheduled cancellation always receives the final period invoice, usage included, at the effective date. Neither can be overridden on this request.  If a live `user:plan_cancellation_request` workflow is attached, it runs first. A deny response returns HTTP 400 with `PLAN_CANCELLATION_BLOCKED_BY_WORKFLOW` and the agreement is not cancelled.  <div>   <code>delete:billing_agreements</code> </div> 
+
+        :param agreement_id: The ID of the billing agreement to cancel. (required)
+        :type agreement_id: str
+        :param cancel_at: When the cancellation takes effect. Defaults to the cancellation timing of the plan version the customer agreed to. 
+        :type cancel_at: str
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._delete_billing_agreement_serialize(
+            agreement_id=agreement_id,
+            cancel_at=cancel_at,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '200': "DeleteBillingAgreement200Response",
+            '400': "ErrorResponse",
+            '403': "ErrorResponse",
+            '429': "ErrorResponse",
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        return response_data.response
+
+
+    def _delete_billing_agreement_serialize(
+        self,
+        agreement_id,
+        cancel_at,
+        _request_auth,
+        _content_type,
+        _headers,
+        _host_index,
+    ) -> RequestSerialized:
+
+        _host = None
+
+        _collection_formats: Dict[str, str] = {
+        }
+
+        _path_params: Dict[str, str] = {}
+        _query_params: List[Tuple[str, str]] = []
+        _header_params: Dict[str, Optional[str]] = _headers or {}
+        _form_params: List[Tuple[str, str]] = []
+        _files: Dict[
+            str, Union[str, bytes, List[str], List[bytes], List[Tuple[str, bytes]]]
+        ] = {}
+        _body_params: Optional[bytes] = None
+
+        # process the path parameters
+        if agreement_id is not None:
+            _path_params['agreement_id'] = agreement_id
+        # process the query parameters
+        if cancel_at is not None:
+            
+            _query_params.append(('cancel_at', cancel_at))
+            
+        # process the header parameters
+        # process the form parameters
+        # process the body parameter
+
+
+        # set the HTTP header `Accept`
+        if 'Accept' not in _header_params:
+            _header_params['Accept'] = self.api_client.select_header_accept(
+                [
+                    'application/json', 
+                    'application/json; charset=utf-8'
+                ]
+            )
+
+
+        # authentication setting
+        _auth_settings: List[str] = [
+            'kindeBearerAuth'
+        ]
+
+        return self.api_client.param_serialize(
+            method='DELETE',
+            resource_path='/api/v1/billing/agreements/{agreement_id}',
             path_params=_path_params,
             query_params=_query_params,
             header_params=_header_params,
@@ -651,6 +940,277 @@ class BillingAgreementsApi:
         return self.api_client.param_serialize(
             method='GET',
             resource_path='/api/v1/billing/agreements',
+            path_params=_path_params,
+            query_params=_query_params,
+            header_params=_header_params,
+            body=_body_params,
+            post_params=_form_params,
+            files=_files,
+            auth_settings=_auth_settings,
+            collection_formats=_collection_formats,
+            _host=_host,
+            _request_auth=_request_auth
+        )
+
+
+
+
+    @validate_call
+    def revert_billing_agreement_cancellation(
+        self,
+        agreement_id: Annotated[StrictStr, Field(description="The ID of the billing agreement whose scheduled cancellation to revert.")],
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> SuccessResponse:
+        """Revert a scheduled billing agreement cancellation
+
+        Takes back a scheduled cancellation of a billing agreement. The agreement stays active and the linked billing-provider subscription is no longer set to cancel. The same action as Keep plan in the self-serve portal and on the admin billing page.  Only a cancellation that has not taken effect yet can be reverted. An agreement that has already expired returns HTTP 400 with `AGREEMENT_ALREADY_CANCELLED`; one with no scheduled cancellation returns `AGREEMENT_NOT_SCHEDULED_FOR_CANCELLATION`.  <div>   <code>update:billing_agreements</code> </div> 
+
+        :param agreement_id: The ID of the billing agreement whose scheduled cancellation to revert. (required)
+        :type agreement_id: str
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._revert_billing_agreement_cancellation_serialize(
+            agreement_id=agreement_id,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '200': "SuccessResponse",
+            '400': "ErrorResponse",
+            '403': "ErrorResponse",
+            '429': "ErrorResponse",
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        response_data.read()
+        return self.api_client.response_deserialize(
+            response_data=response_data,
+            response_types_map=_response_types_map,
+        ).data
+
+
+    @validate_call
+    def revert_billing_agreement_cancellation_with_http_info(
+        self,
+        agreement_id: Annotated[StrictStr, Field(description="The ID of the billing agreement whose scheduled cancellation to revert.")],
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> ApiResponse[SuccessResponse]:
+        """Revert a scheduled billing agreement cancellation
+
+        Takes back a scheduled cancellation of a billing agreement. The agreement stays active and the linked billing-provider subscription is no longer set to cancel. The same action as Keep plan in the self-serve portal and on the admin billing page.  Only a cancellation that has not taken effect yet can be reverted. An agreement that has already expired returns HTTP 400 with `AGREEMENT_ALREADY_CANCELLED`; one with no scheduled cancellation returns `AGREEMENT_NOT_SCHEDULED_FOR_CANCELLATION`.  <div>   <code>update:billing_agreements</code> </div> 
+
+        :param agreement_id: The ID of the billing agreement whose scheduled cancellation to revert. (required)
+        :type agreement_id: str
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._revert_billing_agreement_cancellation_serialize(
+            agreement_id=agreement_id,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '200': "SuccessResponse",
+            '400': "ErrorResponse",
+            '403': "ErrorResponse",
+            '429': "ErrorResponse",
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        response_data.read()
+        return self.api_client.response_deserialize(
+            response_data=response_data,
+            response_types_map=_response_types_map,
+        )
+
+
+    @validate_call
+    def revert_billing_agreement_cancellation_without_preload_content(
+        self,
+        agreement_id: Annotated[StrictStr, Field(description="The ID of the billing agreement whose scheduled cancellation to revert.")],
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> RESTResponseType:
+        """Revert a scheduled billing agreement cancellation
+
+        Takes back a scheduled cancellation of a billing agreement. The agreement stays active and the linked billing-provider subscription is no longer set to cancel. The same action as Keep plan in the self-serve portal and on the admin billing page.  Only a cancellation that has not taken effect yet can be reverted. An agreement that has already expired returns HTTP 400 with `AGREEMENT_ALREADY_CANCELLED`; one with no scheduled cancellation returns `AGREEMENT_NOT_SCHEDULED_FOR_CANCELLATION`.  <div>   <code>update:billing_agreements</code> </div> 
+
+        :param agreement_id: The ID of the billing agreement whose scheduled cancellation to revert. (required)
+        :type agreement_id: str
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._revert_billing_agreement_cancellation_serialize(
+            agreement_id=agreement_id,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '200': "SuccessResponse",
+            '400': "ErrorResponse",
+            '403': "ErrorResponse",
+            '429': "ErrorResponse",
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        return response_data.response
+
+
+    def _revert_billing_agreement_cancellation_serialize(
+        self,
+        agreement_id,
+        _request_auth,
+        _content_type,
+        _headers,
+        _host_index,
+    ) -> RequestSerialized:
+
+        _host = None
+
+        _collection_formats: Dict[str, str] = {
+        }
+
+        _path_params: Dict[str, str] = {}
+        _query_params: List[Tuple[str, str]] = []
+        _header_params: Dict[str, Optional[str]] = _headers or {}
+        _form_params: List[Tuple[str, str]] = []
+        _files: Dict[
+            str, Union[str, bytes, List[str], List[bytes], List[Tuple[str, bytes]]]
+        ] = {}
+        _body_params: Optional[bytes] = None
+
+        # process the path parameters
+        if agreement_id is not None:
+            _path_params['agreement_id'] = agreement_id
+        # process the query parameters
+        # process the header parameters
+        # process the form parameters
+        # process the body parameter
+
+
+        # set the HTTP header `Accept`
+        if 'Accept' not in _header_params:
+            _header_params['Accept'] = self.api_client.select_header_accept(
+                [
+                    'application/json', 
+                    'application/json; charset=utf-8'
+                ]
+            )
+
+
+        # authentication setting
+        _auth_settings: List[str] = [
+            'kindeBearerAuth'
+        ]
+
+        return self.api_client.param_serialize(
+            method='DELETE',
+            resource_path='/api/v1/billing/agreements/{agreement_id}/cancellation',
             path_params=_path_params,
             query_params=_query_params,
             header_params=_header_params,

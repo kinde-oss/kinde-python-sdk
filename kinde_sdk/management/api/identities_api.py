@@ -18,7 +18,9 @@ from typing import Any, Dict, List, Optional, Tuple, Union
 from typing_extensions import Annotated
 
 from pydantic import Field, StrictStr
+from typing import Optional
 from typing_extensions import Annotated
+from kinde_sdk.management.models.identities_response import IdentitiesResponse
 from kinde_sdk.management.models.identity import Identity
 from kinde_sdk.management.models.success_response import SuccessResponse
 from kinde_sdk.management.models.update_identity_request import UpdateIdentityRequest
@@ -60,7 +62,7 @@ class IdentitiesApi:
     ) -> SuccessResponse:
         """Delete identity
 
-        Delete identity by ID.  <div>   <code>delete:identities</code> </div> 
+        Delete identity by ID.  Identities cannot be deleted from a user managed by directory sync (`USER_MANAGED_BY_DIRECTORY_SYNC`); user and role changes must be made in the upstream identity provider.  <div>   <code>delete:identities</code> </div> 
 
         :param identity_id: The unique identifier for the identity. (required)
         :type identity_id: str
@@ -130,7 +132,7 @@ class IdentitiesApi:
     ) -> ApiResponse[SuccessResponse]:
         """Delete identity
 
-        Delete identity by ID.  <div>   <code>delete:identities</code> </div> 
+        Delete identity by ID.  Identities cannot be deleted from a user managed by directory sync (`USER_MANAGED_BY_DIRECTORY_SYNC`); user and role changes must be made in the upstream identity provider.  <div>   <code>delete:identities</code> </div> 
 
         :param identity_id: The unique identifier for the identity. (required)
         :type identity_id: str
@@ -200,7 +202,7 @@ class IdentitiesApi:
     ) -> RESTResponseType:
         """Delete identity
 
-        Delete identity by ID.  <div>   <code>delete:identities</code> </div> 
+        Delete identity by ID.  Identities cannot be deleted from a user managed by directory sync (`USER_MANAGED_BY_DIRECTORY_SYNC`); user and role changes must be made in the upstream identity provider.  <div>   <code>delete:identities</code> </div> 
 
         :param identity_id: The unique identifier for the identity. (required)
         :type identity_id: str
@@ -297,6 +299,330 @@ class IdentitiesApi:
         return self.api_client.param_serialize(
             method='DELETE',
             resource_path='/api/v1/identities/{identity_id}',
+            path_params=_path_params,
+            query_params=_query_params,
+            header_params=_header_params,
+            body=_body_params,
+            post_params=_form_params,
+            files=_files,
+            auth_settings=_auth_settings,
+            collection_formats=_collection_formats,
+            _host=_host,
+            _request_auth=_request_auth
+        )
+
+
+
+
+    @validate_call
+    def get_identities(
+        self,
+        email: Annotated[Optional[StrictStr], Field(description="The email address to find. Matched in full, and case-insensitively.")] = None,
+        phone: Annotated[Optional[StrictStr], Field(description="The phone number to find, in E.164 format. Matched in full.")] = None,
+        username: Annotated[Optional[StrictStr], Field(description="The username to find. Matched in full, and case-insensitively.")] = None,
+        connection_id: Annotated[Optional[StrictStr], Field(description="Also search the social or enterprise identities on this connection for the given email. Can only be combined with `email`. ")] = None,
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> IdentitiesResponse:
+        """Get identities
+
+        Find identities by their exact value and return the user each one belongs to.  Use this to resolve a user from any of their identities, including email addresses that are not their primary one. Exactly one of `email`, `phone` or `username` must be supplied, and the value is matched in full - this endpoint does not do partial or fuzzy matching.  Email, phone and username identities are unique across the environment and are always searched. Social and enterprise identities are keyed on the ID the provider issued rather than on the email address, so they are only searched when `connection_id` names the connection to look in.  <div>   <code>read:identities</code> </div> 
+
+        :param email: The email address to find. Matched in full, and case-insensitively.
+        :type email: str
+        :param phone: The phone number to find, in E.164 format. Matched in full.
+        :type phone: str
+        :param username: The username to find. Matched in full, and case-insensitively.
+        :type username: str
+        :param connection_id: Also search the social or enterprise identities on this connection for the given email. Can only be combined with `email`. 
+        :type connection_id: str
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._get_identities_serialize(
+            email=email,
+            phone=phone,
+            username=username,
+            connection_id=connection_id,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '200': "IdentitiesResponse",
+            '400': "ErrorResponse",
+            '403': "ErrorResponse",
+            '429': "ErrorResponse",
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        response_data.read()
+        return self.api_client.response_deserialize(
+            response_data=response_data,
+            response_types_map=_response_types_map,
+        ).data
+
+
+    @validate_call
+    def get_identities_with_http_info(
+        self,
+        email: Annotated[Optional[StrictStr], Field(description="The email address to find. Matched in full, and case-insensitively.")] = None,
+        phone: Annotated[Optional[StrictStr], Field(description="The phone number to find, in E.164 format. Matched in full.")] = None,
+        username: Annotated[Optional[StrictStr], Field(description="The username to find. Matched in full, and case-insensitively.")] = None,
+        connection_id: Annotated[Optional[StrictStr], Field(description="Also search the social or enterprise identities on this connection for the given email. Can only be combined with `email`. ")] = None,
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> ApiResponse[IdentitiesResponse]:
+        """Get identities
+
+        Find identities by their exact value and return the user each one belongs to.  Use this to resolve a user from any of their identities, including email addresses that are not their primary one. Exactly one of `email`, `phone` or `username` must be supplied, and the value is matched in full - this endpoint does not do partial or fuzzy matching.  Email, phone and username identities are unique across the environment and are always searched. Social and enterprise identities are keyed on the ID the provider issued rather than on the email address, so they are only searched when `connection_id` names the connection to look in.  <div>   <code>read:identities</code> </div> 
+
+        :param email: The email address to find. Matched in full, and case-insensitively.
+        :type email: str
+        :param phone: The phone number to find, in E.164 format. Matched in full.
+        :type phone: str
+        :param username: The username to find. Matched in full, and case-insensitively.
+        :type username: str
+        :param connection_id: Also search the social or enterprise identities on this connection for the given email. Can only be combined with `email`. 
+        :type connection_id: str
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._get_identities_serialize(
+            email=email,
+            phone=phone,
+            username=username,
+            connection_id=connection_id,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '200': "IdentitiesResponse",
+            '400': "ErrorResponse",
+            '403': "ErrorResponse",
+            '429': "ErrorResponse",
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        response_data.read()
+        return self.api_client.response_deserialize(
+            response_data=response_data,
+            response_types_map=_response_types_map,
+        )
+
+
+    @validate_call
+    def get_identities_without_preload_content(
+        self,
+        email: Annotated[Optional[StrictStr], Field(description="The email address to find. Matched in full, and case-insensitively.")] = None,
+        phone: Annotated[Optional[StrictStr], Field(description="The phone number to find, in E.164 format. Matched in full.")] = None,
+        username: Annotated[Optional[StrictStr], Field(description="The username to find. Matched in full, and case-insensitively.")] = None,
+        connection_id: Annotated[Optional[StrictStr], Field(description="Also search the social or enterprise identities on this connection for the given email. Can only be combined with `email`. ")] = None,
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> RESTResponseType:
+        """Get identities
+
+        Find identities by their exact value and return the user each one belongs to.  Use this to resolve a user from any of their identities, including email addresses that are not their primary one. Exactly one of `email`, `phone` or `username` must be supplied, and the value is matched in full - this endpoint does not do partial or fuzzy matching.  Email, phone and username identities are unique across the environment and are always searched. Social and enterprise identities are keyed on the ID the provider issued rather than on the email address, so they are only searched when `connection_id` names the connection to look in.  <div>   <code>read:identities</code> </div> 
+
+        :param email: The email address to find. Matched in full, and case-insensitively.
+        :type email: str
+        :param phone: The phone number to find, in E.164 format. Matched in full.
+        :type phone: str
+        :param username: The username to find. Matched in full, and case-insensitively.
+        :type username: str
+        :param connection_id: Also search the social or enterprise identities on this connection for the given email. Can only be combined with `email`. 
+        :type connection_id: str
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._get_identities_serialize(
+            email=email,
+            phone=phone,
+            username=username,
+            connection_id=connection_id,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '200': "IdentitiesResponse",
+            '400': "ErrorResponse",
+            '403': "ErrorResponse",
+            '429': "ErrorResponse",
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        return response_data.response
+
+
+    def _get_identities_serialize(
+        self,
+        email,
+        phone,
+        username,
+        connection_id,
+        _request_auth,
+        _content_type,
+        _headers,
+        _host_index,
+    ) -> RequestSerialized:
+
+        _host = None
+
+        _collection_formats: Dict[str, str] = {
+        }
+
+        _path_params: Dict[str, str] = {}
+        _query_params: List[Tuple[str, str]] = []
+        _header_params: Dict[str, Optional[str]] = _headers or {}
+        _form_params: List[Tuple[str, str]] = []
+        _files: Dict[
+            str, Union[str, bytes, List[str], List[bytes], List[Tuple[str, bytes]]]
+        ] = {}
+        _body_params: Optional[bytes] = None
+
+        # process the path parameters
+        # process the query parameters
+        if email is not None:
+            
+            _query_params.append(('email', email))
+            
+        if phone is not None:
+            
+            _query_params.append(('phone', phone))
+            
+        if username is not None:
+            
+            _query_params.append(('username', username))
+            
+        if connection_id is not None:
+            
+            _query_params.append(('connection_id', connection_id))
+            
+        # process the header parameters
+        # process the form parameters
+        # process the body parameter
+
+
+        # set the HTTP header `Accept`
+        if 'Accept' not in _header_params:
+            _header_params['Accept'] = self.api_client.select_header_accept(
+                [
+                    'application/json', 
+                    'application/json; charset=utf-8'
+                ]
+            )
+
+
+        # authentication setting
+        _auth_settings: List[str] = [
+            'kindeBearerAuth'
+        ]
+
+        return self.api_client.param_serialize(
+            method='GET',
+            resource_path='/api/v1/identities',
             path_params=_path_params,
             query_params=_query_params,
             header_params=_header_params,
@@ -603,7 +929,7 @@ class IdentitiesApi:
     ) -> SuccessResponse:
         """Update identity
 
-        Update identity by ID.  <div>   <code>update:identities</code> </div> 
+        Update identity by ID.  Identities cannot be updated on a user managed by directory sync (`USER_MANAGED_BY_DIRECTORY_SYNC`); user and role changes must be made in the upstream identity provider.  <div>   <code>update:identities</code> </div> 
 
         :param identity_id: The unique identifier for the identity. (required)
         :type identity_id: str
@@ -677,7 +1003,7 @@ class IdentitiesApi:
     ) -> ApiResponse[SuccessResponse]:
         """Update identity
 
-        Update identity by ID.  <div>   <code>update:identities</code> </div> 
+        Update identity by ID.  Identities cannot be updated on a user managed by directory sync (`USER_MANAGED_BY_DIRECTORY_SYNC`); user and role changes must be made in the upstream identity provider.  <div>   <code>update:identities</code> </div> 
 
         :param identity_id: The unique identifier for the identity. (required)
         :type identity_id: str
@@ -751,7 +1077,7 @@ class IdentitiesApi:
     ) -> RESTResponseType:
         """Update identity
 
-        Update identity by ID.  <div>   <code>update:identities</code> </div> 
+        Update identity by ID.  Identities cannot be updated on a user managed by directory sync (`USER_MANAGED_BY_DIRECTORY_SYNC`); user and role changes must be made in the upstream identity provider.  <div>   <code>update:identities</code> </div> 
 
         :param identity_id: The unique identifier for the identity. (required)
         :type identity_id: str

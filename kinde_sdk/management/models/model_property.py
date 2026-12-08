@@ -18,7 +18,7 @@ import pprint
 import re  # noqa: F401
 import json
 
-from pydantic import BaseModel, ConfigDict, StrictBool, StrictStr
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictStr
 from typing import Any, ClassVar, Dict, List, Optional
 from typing import Optional, Set
 from typing_extensions import Self
@@ -33,7 +33,10 @@ class ModelProperty(BaseModel):
     is_private: Optional[StrictBool] = None
     description: Optional[StrictStr] = None
     is_kinde_property: Optional[StrictBool] = None
-    __properties: ClassVar[List[str]] = ["id", "key", "name", "is_private", "description", "is_kinde_property"]
+    type: Optional[StrictStr] = Field(default=None, description="The property type, for example `single_line_text`, `multi_line_text` or `boolean`.")
+    context: Optional[StrictStr] = Field(default=None, description="What the property applies to, `usr` for users, `org` for organizations or `app` for applications.")
+    category_id: Optional[StrictStr] = Field(default=None, description="The ID of the category the property belongs to.")
+    __properties: ClassVar[List[str]] = ["id", "key", "name", "is_private", "description", "is_kinde_property", "type", "context", "category_id"]
 
     model_config = ConfigDict(
         populate_by_name=True,
@@ -74,6 +77,21 @@ class ModelProperty(BaseModel):
             exclude=excluded_fields,
             exclude_none=True,
         )
+        # set to None if type (nullable) is None
+        # and model_fields_set contains the field
+        if self.type is None and "type" in self.model_fields_set:
+            _dict['type'] = None
+
+        # set to None if context (nullable) is None
+        # and model_fields_set contains the field
+        if self.context is None and "context" in self.model_fields_set:
+            _dict['context'] = None
+
+        # set to None if category_id (nullable) is None
+        # and model_fields_set contains the field
+        if self.category_id is None and "category_id" in self.model_fields_set:
+            _dict['category_id'] = None
+
         return _dict
 
     @classmethod
@@ -91,7 +109,10 @@ class ModelProperty(BaseModel):
             "name": obj.get("name"),
             "is_private": obj.get("is_private"),
             "description": obj.get("description"),
-            "is_kinde_property": obj.get("is_kinde_property")
+            "is_kinde_property": obj.get("is_kinde_property"),
+            "type": obj.get("type"),
+            "context": obj.get("context"),
+            "category_id": obj.get("category_id")
         })
         return _obj
 

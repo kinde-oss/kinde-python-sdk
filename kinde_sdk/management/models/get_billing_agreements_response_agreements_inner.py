@@ -19,7 +19,7 @@ import re  # noqa: F401
 import json
 
 from datetime import datetime
-from pydantic import BaseModel, ConfigDict, Field, StrictStr
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, StrictStr
 from typing import Any, ClassVar, Dict, List, Optional
 from kinde_sdk.management.models.get_billing_agreements_response_agreements_inner_entitlements_inner import GetBillingAgreementsResponseAgreementsInnerEntitlementsInner
 from typing import Optional, Set
@@ -31,12 +31,14 @@ class GetBillingAgreementsResponseAgreementsInner(BaseModel):
     """ # noqa: E501
     id: Optional[StrictStr] = Field(default=None, description="The friendly id of an agreement")
     plan_code: Optional[StrictStr] = Field(default=None, description="The plan code the billing customer is subscribed to")
+    plan_version: Optional[StrictInt] = Field(default=None, description="Published version number on this agreement. Null when the agreement has no plan version. ")
+    plan_is_latest: Optional[StrictBool] = Field(default=None, description="Whether this agreement is on the latest published version of its plan. Null when the agreement has no plan version. ")
     expires_on: Optional[datetime] = Field(default=None, description="The date the agreement expired (and was no longer active)")
     billing_group_id: Optional[StrictStr] = Field(default=None, description="The friendly id of the billing group this agreement's plan is part of")
     current_period_start: Optional[datetime] = Field(default=None, description="The start date of the agreement's current billing period. Null when the agreement has no current billing cycle. ")
     current_period_end: Optional[datetime] = Field(default=None, description="The end date of the agreement's current billing period (typically the next billing date). Null when the agreement has no current billing cycle; may be in the past if cycle roll or provider sync has lagged. ")
-    entitlements: Optional[List[GetBillingAgreementsResponseAgreementsInnerEntitlementsInner]] = Field(default=None, description="A list of billing entitlements that is part of this agreement")
-    __properties: ClassVar[List[str]] = ["id", "plan_code", "expires_on", "billing_group_id", "current_period_start", "current_period_end", "entitlements"]
+    entitlements: Optional[List[GetBillingAgreementsResponseAgreementsInnerEntitlementsInner]] = Field(default=None, description="A list of billing entitlements that is part of this agreement. Empty when the agreement's plan has no features. ")
+    __properties: ClassVar[List[str]] = ["id", "plan_code", "plan_version", "plan_is_latest", "expires_on", "billing_group_id", "current_period_start", "current_period_end", "entitlements"]
 
     model_config = ConfigDict(
         populate_by_name=True,
@@ -84,6 +86,16 @@ class GetBillingAgreementsResponseAgreementsInner(BaseModel):
                 if _item_entitlements:
                     _items.append(_item_entitlements.to_dict())
             _dict['entitlements'] = _items
+        # set to None if plan_version (nullable) is None
+        # and model_fields_set contains the field
+        if self.plan_version is None and "plan_version" in self.model_fields_set:
+            _dict['plan_version'] = None
+
+        # set to None if plan_is_latest (nullable) is None
+        # and model_fields_set contains the field
+        if self.plan_is_latest is None and "plan_is_latest" in self.model_fields_set:
+            _dict['plan_is_latest'] = None
+
         # set to None if expires_on (nullable) is None
         # and model_fields_set contains the field
         if self.expires_on is None and "expires_on" in self.model_fields_set:
@@ -118,6 +130,8 @@ class GetBillingAgreementsResponseAgreementsInner(BaseModel):
         _obj = cls.model_validate({
             "id": obj.get("id"),
             "plan_code": obj.get("plan_code"),
+            "plan_version": obj.get("plan_version"),
+            "plan_is_latest": obj.get("plan_is_latest"),
             "expires_on": obj.get("expires_on"),
             "billing_group_id": obj.get("billing_group_id"),
             "current_period_start": obj.get("current_period_start"),

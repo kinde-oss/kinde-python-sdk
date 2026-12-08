@@ -29,7 +29,7 @@ class UpdateOrganizationUsersRequestUsersInner(BaseModel):
     """ # noqa: E501
     id: Optional[StrictStr] = Field(default=None, description="The users id.")
     operation: Optional[StrictStr] = Field(default=None, description="Optional operation, set to 'delete' to remove the user from the organization.")
-    roles: Optional[List[StrictStr]] = Field(default=None, description="Role keys to assign to the user.")
+    roles: Optional[List[StrictStr]] = Field(default=None, description="Role keys to assign to the user. Business-wide role keys, or this organization's own role keys while organization-managed roles are available on the business's plan; any other key fails the request with `INVALID_ROLES`.")
     permissions: Optional[List[StrictStr]] = Field(default=None, description="Permission keys to assign to the user.")
     __properties: ClassVar[List[str]] = ["id", "operation", "roles", "permissions"]
 

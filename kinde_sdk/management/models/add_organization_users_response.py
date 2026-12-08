@@ -30,7 +30,8 @@ class AddOrganizationUsersResponse(BaseModel):
     code: Optional[StrictStr] = Field(default=None, description="Response code.")
     message: Optional[StrictStr] = Field(default=None, description="Response message.")
     users_added: Optional[List[StrictStr]] = None
-    __properties: ClassVar[List[str]] = ["code", "message", "users_added"]
+    users_blocked: Optional[List[StrictStr]] = Field(default=None, description="Users that were not added because directory sync manages them in another organization. A directory-managed user belongs only to the organization their directory owns.")
+    __properties: ClassVar[List[str]] = ["code", "message", "users_added", "users_blocked"]
 
     model_config = ConfigDict(
         populate_by_name=True,
@@ -85,7 +86,8 @@ class AddOrganizationUsersResponse(BaseModel):
         _obj = cls.model_validate({
             "code": obj.get("code"),
             "message": obj.get("message"),
-            "users_added": obj.get("users_added")
+            "users_added": obj.get("users_added"),
+            "users_blocked": obj.get("users_blocked")
         })
         return _obj
 

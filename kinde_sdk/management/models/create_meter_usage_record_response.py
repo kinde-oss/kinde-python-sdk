@@ -18,7 +18,7 @@ import pprint
 import re  # noqa: F401
 import json
 
-from pydantic import BaseModel, ConfigDict, Field, StrictStr
+from pydantic import BaseModel, ConfigDict, Field, StrictInt, StrictStr, field_validator
 from typing import Any, ClassVar, Dict, List, Optional
 from typing import Optional, Set
 from typing_extensions import Self
@@ -29,7 +29,21 @@ class CreateMeterUsageRecordResponse(BaseModel):
     """ # noqa: E501
     message: Optional[StrictStr] = Field(default=None, description="Response message.")
     code: Optional[StrictStr] = Field(default=None, description="Response code.")
-    __properties: ClassVar[List[str]] = ["message", "code"]
+    id: Optional[StrictStr] = Field(default=None, description="The friendly id of the created meter usage record")
+    units_granted: Optional[StrictInt] = Field(default=None, description="Units currently granted for this agreement and feature. For one-time features this is the sum of current paid purchases. For plan-metered entitlements this is the entitlement or plan limit. Omitted when there is no current grant, and when the grant is unlimited (any current one-time purchase has a null unit grant, or the entitlement has no numeric cap). An unlimited one-time grant still returns expiration_policy_code. ")
+    expiration_policy_code: Optional[StrictStr] = Field(default=None, description="Expiration policy of the latest current one-time purchase of this feature. Omitted for plan-metered entitlements and when there is no current one-time grant. ")
+    current_usage: Optional[StrictInt] = Field(default=None, description="Usage against the current grant after this record is included. For end_of_current_billing_cycle one-time features and plan-metered entitlements this is the current billing cycle running total (resets each cycle). For none it is the ingest-order lifetime total for this agreement and feature, including records reported before the first paid purchase. Absolute replaces that total; delta adds to it. meter_usage_timestamp does not change the arithmetic. Omitted when there is no current grant. ")
+    __properties: ClassVar[List[str]] = ["message", "code", "id", "units_granted", "expiration_policy_code", "current_usage"]
+
+    @field_validator('expiration_policy_code')
+    def expiration_policy_code_validate_enum(cls, value):
+        """Validates the enum"""
+        if value is None:
+            return value
+
+        if value not in set(['none', 'end_of_current_billing_cycle']):
+            raise ValueError("must be one of enum values ('none', 'end_of_current_billing_cycle')")
+        return value
 
     model_config = ConfigDict(
         populate_by_name=True,
@@ -83,7 +97,11 @@ class CreateMeterUsageRecordResponse(BaseModel):
 
         _obj = cls.model_validate({
             "message": obj.get("message"),
-            "code": obj.get("code")
+            "code": obj.get("code"),
+            "id": obj.get("id"),
+            "units_granted": obj.get("units_granted"),
+            "expiration_policy_code": obj.get("expiration_policy_code"),
+            "current_usage": obj.get("current_usage")
         })
         return _obj
 

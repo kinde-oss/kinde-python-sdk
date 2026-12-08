@@ -38,7 +38,8 @@ class SetUserPasswordRequest(BaseModel):
     rounds: Optional[StrictInt] = Field(default=None, description="The scrypt rounds from the Firebase project's password hash parameters (1-16). Required for firebase-scrypt; rejected for other hashing methods.")
     mem_cost: Optional[StrictInt] = Field(default=None, description="The scrypt memory cost from the Firebase project's password hash parameters (1-20). Required for firebase-scrypt; rejected for other hashing methods.")
     is_temporary_password: Optional[StrictBool] = Field(default=None, description="The user will be prompted to set a new password after entering this one.")
-    __properties: ClassVar[List[str]] = ["hashed_password", "hashing_method", "salt", "salt_position", "iterations", "variant", "signer_key", "salt_separator", "rounds", "mem_cost", "is_temporary_password"]
+    is_revoke_sessions: Optional[StrictBool] = Field(default=False, description="Sign the user out everywhere when this replaces a password the user already had. Ends the user's sessions and revokes their refresh tokens and access tokens, as `DELETE /api/v1/users/{user_id}/sessions` does. Use it when you change the password because the account may be compromised.  Leave it unset when the user changes their own password in your application: they stay signed in. A first password never signs the user out, and neither does the same hash sent again before the user has signed in with it. ")
+    __properties: ClassVar[List[str]] = ["hashed_password", "hashing_method", "salt", "salt_position", "iterations", "variant", "signer_key", "salt_separator", "rounds", "mem_cost", "is_temporary_password", "is_revoke_sessions"]
 
     @field_validator('hashing_method')
     def hashing_method_validate_enum(cls, value):
@@ -121,7 +122,8 @@ class SetUserPasswordRequest(BaseModel):
             "salt_separator": obj.get("salt_separator"),
             "rounds": obj.get("rounds"),
             "mem_cost": obj.get("mem_cost"),
-            "is_temporary_password": obj.get("is_temporary_password")
+            "is_temporary_password": obj.get("is_temporary_password"),
+            "is_revoke_sessions": obj.get("is_revoke_sessions") if obj.get("is_revoke_sessions") is not None else False
         })
         return _obj
 

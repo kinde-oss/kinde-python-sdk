@@ -66,7 +66,7 @@ class APIKeysApi:
     ) -> CreateApiKeyResponse:
         """Create API key
 
-        Create a new API key.  <div>   <code>create:api_keys</code> </div> 
+        Create a new API key.  Some scopes of the Kinde Management API cannot be given to an API key, for example the scopes for an application's native apps. A request that includes one of them in `scope_ids` is refused with a 400 and the code `SCOPE_NOT_ALLOWED`, and the message names the scopes. This applies whichever credential you call with, including one that holds the scope itself. Use an M2M application for those scopes. Scopes of your own APIs are not restricted.  <div>   <code>create:api_keys</code> </div> 
 
         :param create_api_key_request: API key details. (required)
         :type create_api_key_request: CreateApiKeyRequest
@@ -136,7 +136,7 @@ class APIKeysApi:
     ) -> ApiResponse[CreateApiKeyResponse]:
         """Create API key
 
-        Create a new API key.  <div>   <code>create:api_keys</code> </div> 
+        Create a new API key.  Some scopes of the Kinde Management API cannot be given to an API key, for example the scopes for an application's native apps. A request that includes one of them in `scope_ids` is refused with a 400 and the code `SCOPE_NOT_ALLOWED`, and the message names the scopes. This applies whichever credential you call with, including one that holds the scope itself. Use an M2M application for those scopes. Scopes of your own APIs are not restricted.  <div>   <code>create:api_keys</code> </div> 
 
         :param create_api_key_request: API key details. (required)
         :type create_api_key_request: CreateApiKeyRequest
@@ -206,7 +206,7 @@ class APIKeysApi:
     ) -> RESTResponseType:
         """Create API key
 
-        Create a new API key.  <div>   <code>create:api_keys</code> </div> 
+        Create a new API key.  Some scopes of the Kinde Management API cannot be given to an API key, for example the scopes for an application's native apps. A request that includes one of them in `scope_ids` is refused with a 400 and the code `SCOPE_NOT_ALLOWED`, and the message names the scopes. This applies whichever credential you call with, including one that holds the scope itself. Use an M2M application for those scopes. Scopes of your own APIs are not restricted.  <div>   <code>create:api_keys</code> </div> 
 
         :param create_api_key_request: API key details. (required)
         :type create_api_key_request: CreateApiKeyRequest

@@ -18,7 +18,7 @@ import pprint
 import re  # noqa: F401
 import json
 
-from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictStr
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictStr, field_validator
 from typing import Any, ClassVar, Dict, List, Optional
 from typing import Optional, Set
 from typing_extensions import Self
@@ -30,8 +30,20 @@ class CreateConnectionRequestOptionsOneOf(BaseModel):
     client_id: Optional[StrictStr] = Field(default=None, description="OAuth client ID.")
     client_secret: Optional[StrictStr] = Field(default=None, description="OAuth client secret.")
     is_use_custom_domain: Optional[StrictBool] = Field(default=None, description="Use custom domain callback URL.")
-    is_trusted: Optional[StrictBool] = Field(default=None, description="Trust this connection for account merging.")
-    __properties: ClassVar[List[str]] = ["client_id", "client_secret", "is_use_custom_domain", "is_trusted"]
+    is_trusted: Optional[StrictBool] = Field(default=None, description="Deprecated. Use trust_mode instead. true maps to trust_mode trust, false to none. Ignored when trust_mode is also sent. On update, a stored mode is kept unless this flag contradicts it (false clears trust, true sets trust). Echoing false does not clear validate.")
+    trust_mode: Optional[StrictStr] = Field(default=None, description="How email addresses from this connection are trusted for account merging. none never merges on email alone; validate sends a one-time code to the address on the first sign-in through the connection, and creates or merges the user only once it is verified; trust merges immediately.")
+    is_passkey_allowed: Optional[StrictBool] = Field(default=None, description="Allow passkeys for users of this connection. When true, users are offered passkey setup after signing in with this connection (required when the passkey policy is mandatory). Home realm never sends users to a social connection, so a passkey sign-in has nothing to skip here. Defaults to false.")
+    __properties: ClassVar[List[str]] = ["client_id", "client_secret", "is_use_custom_domain", "is_trusted", "trust_mode", "is_passkey_allowed"]
+
+    @field_validator('trust_mode')
+    def trust_mode_validate_enum(cls, value):
+        """Validates the enum"""
+        if value is None:
+            return value
+
+        if value not in set(['none', 'validate', 'trust']):
+            raise ValueError("must be one of enum values ('none', 'validate', 'trust')")
+        return value
 
     model_config = ConfigDict(
         populate_by_name=True,
@@ -87,7 +99,9 @@ class CreateConnectionRequestOptionsOneOf(BaseModel):
             "client_id": obj.get("client_id"),
             "client_secret": obj.get("client_secret"),
             "is_use_custom_domain": obj.get("is_use_custom_domain"),
-            "is_trusted": obj.get("is_trusted")
+            "is_trusted": obj.get("is_trusted"),
+            "trust_mode": obj.get("trust_mode"),
+            "is_passkey_allowed": obj.get("is_passkey_allowed")
         })
         return _obj
 

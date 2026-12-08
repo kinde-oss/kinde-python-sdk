@@ -77,7 +77,7 @@ class RolesApi:
     ) -> AddRoleScopeResponse:
         """Add role scope
 
-        Add scope to role.  <div>   <code>create:role_scopes</code> </div> 
+        Add scope to role.  <div>   <code>update:role_permissions</code> </div> 
 
         :param role_id: The role id. (required)
         :type role_id: str
@@ -151,7 +151,7 @@ class RolesApi:
     ) -> ApiResponse[AddRoleScopeResponse]:
         """Add role scope
 
-        Add scope to role.  <div>   <code>create:role_scopes</code> </div> 
+        Add scope to role.  <div>   <code>update:role_permissions</code> </div> 
 
         :param role_id: The role id. (required)
         :type role_id: str
@@ -225,7 +225,7 @@ class RolesApi:
     ) -> RESTResponseType:
         """Add role scope
 
-        Add scope to role.  <div>   <code>create:role_scopes</code> </div> 
+        Add scope to role.  <div>   <code>update:role_permissions</code> </div> 
 
         :param role_id: The role id. (required)
         :type role_id: str
@@ -928,7 +928,7 @@ class RolesApi:
     ) -> DeleteRoleScopeResponse:
         """Delete role scope
 
-        Delete scope from role.  <div>   <code>delete:role_scopes</code> </div> 
+        Delete scope from role.  <div>   <code>delete:role_permissions</code> </div> 
 
         :param role_id: The role id. (required)
         :type role_id: str
@@ -1002,7 +1002,7 @@ class RolesApi:
     ) -> ApiResponse[DeleteRoleScopeResponse]:
         """Delete role scope
 
-        Delete scope from role.  <div>   <code>delete:role_scopes</code> </div> 
+        Delete scope from role.  <div>   <code>delete:role_permissions</code> </div> 
 
         :param role_id: The role id. (required)
         :type role_id: str
@@ -1076,7 +1076,7 @@ class RolesApi:
     ) -> RESTResponseType:
         """Delete role scope
 
-        Delete scope from role.  <div>   <code>delete:role_scopes</code> </div> 
+        Delete scope from role.  <div>   <code>delete:role_permissions</code> </div> 
 
         :param role_id: The role id. (required)
         :type role_id: str
@@ -1804,7 +1804,7 @@ class RolesApi:
     ) -> RoleScopesResponse:
         """Get role scopes
 
-        Get scopes for a role.  <div>   <code>read:role_scopes</code> </div> 
+        Get scopes for a role.  <div>   <code>read:role_permissions</code> </div> 
 
         :param role_id: The role id. (required)
         :type role_id: str
@@ -1874,7 +1874,7 @@ class RolesApi:
     ) -> ApiResponse[RoleScopesResponse]:
         """Get role scopes
 
-        Get scopes for a role.  <div>   <code>read:role_scopes</code> </div> 
+        Get scopes for a role.  <div>   <code>read:role_permissions</code> </div> 
 
         :param role_id: The role id. (required)
         :type role_id: str
@@ -1944,7 +1944,7 @@ class RolesApi:
     ) -> RESTResponseType:
         """Get role scopes
 
-        Get scopes for a role.  <div>   <code>read:role_scopes</code> </div> 
+        Get scopes for a role.  <div>   <code>read:role_permissions</code> </div> 
 
         :param role_id: The role id. (required)
         :type role_id: str

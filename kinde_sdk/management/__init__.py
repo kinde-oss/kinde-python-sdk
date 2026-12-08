@@ -24,6 +24,7 @@ __all__ = [
     "BillingAgreementsApi",
     "BillingEntitlementsApi",
     "BillingMeterUsageApi",
+    "BillingOneTimePurchasesApi",
     "BusinessApi",
     "CallbacksApi",
     "ConnectedAppsApi",
@@ -63,6 +64,7 @@ __all__ = [
     "AddRoleScopeResponse",
     "ApiResult",
     "ApplicationAccessRole",
+    "ApplicationNativeApp",
     "Applications",
     "AuthorizeAppApiResponse",
     "Category",
@@ -77,6 +79,8 @@ __all__ = [
     "CreateApiScopesResponseScope",
     "CreateApisResponse",
     "CreateApisResponseApi",
+    "CreateApplicationNativeApp201Response",
+    "CreateApplicationNativeAppRequest",
     "CreateApplicationRequest",
     "CreateApplicationResponse",
     "CreateApplicationResponseApplication",
@@ -89,6 +93,7 @@ __all__ = [
     "CreateConnectionRequestOptionsOneOf",
     "CreateConnectionRequestOptionsOneOf1",
     "CreateConnectionRequestOptionsOneOf2",
+    "CreateConnectionRequestOptionsOneOf3",
     "CreateConnectionResponse",
     "CreateConnectionResponseConnection",
     "CreateDirectoryRequest",
@@ -104,9 +109,11 @@ __all__ = [
     "CreateOrganizationInviteRequest",
     "CreateOrganizationInviteResponse",
     "CreateOrganizationInviteResponseInvite",
+    "CreateOrganizationPermissionRequest",
     "CreateOrganizationRequest",
     "CreateOrganizationResponse",
     "CreateOrganizationResponseOrganization",
+    "CreateOrganizationRoleRequest",
     "CreateOrganizationUserPermissionRequest",
     "CreateOrganizationUserRoleRequest",
     "CreatePermissionRequest",
@@ -131,15 +138,20 @@ __all__ = [
     "CreateWebhookResponse",
     "CreateWebhookResponseWebhook",
     "DeleteApiResponse",
+    "DeleteBillingAgreement200Response",
     "DeleteDirectoryResponse",
     "DeleteEnvironmentVariableResponse",
     "DeleteRoleScopeResponse",
     "DeleteWebhookResponse",
     "Directory",
+    "DirectoryWithSecretToken",
+    "EnvironmentPolicies",
     "EnvironmentVariable",
     "Error",
     "ErrorResponse",
     "EventType",
+    "GetApiApplicationScopesResponse",
+    "GetApiApplicationScopesResponseScopesInner",
     "GetApiKeyResponse",
     "GetApiKeyResponseApiKey",
     "GetApiKeysResponse",
@@ -155,6 +167,8 @@ __all__ = [
     "GetApisResponseApisInner",
     "GetApisResponseApisInnerScopesInner",
     "GetApplicationAccessRolesResponse",
+    "GetApplicationNativeApps200Response",
+    "GetApplicationNativeApps200ResponseNativeSignIn",
     "GetApplicationResponse",
     "GetApplicationResponseApplication",
     "GetApplicationsResponse",
@@ -164,6 +178,11 @@ __all__ = [
     "GetBillingEntitlementsResponse",
     "GetBillingEntitlementsResponseEntitlementsInner",
     "GetBillingEntitlementsResponsePlansInner",
+    "GetBillingMeterUsageResponse",
+    "GetBillingMeterUsageResponseMeterUsagesInner",
+    "GetBillingOneTimePurchasesResponse",
+    "GetBillingOneTimePurchasesResponseFeatureTotalsInner",
+    "GetBillingOneTimePurchasesResponseOneTimePurchasesInner",
     "GetBusinessResponse",
     "GetBusinessResponseBusiness",
     "GetCategoriesResponse",
@@ -171,6 +190,7 @@ __all__ = [
     "GetDirectoriesResponse",
     "GetDirectoryResponse",
     "GetEnvironmentFeatureFlagsResponse",
+    "GetEnvironmentPoliciesResponse",
     "GetEnvironmentResponse",
     "GetEnvironmentResponseEnvironment",
     "GetEnvironmentResponseEnvironmentBackgroundColor",
@@ -188,14 +208,19 @@ __all__ = [
     "GetOrganizationInviteResponse",
     "GetOrganizationInviteResponseRolesInner",
     "GetOrganizationInvitesResponse",
+    "GetOrganizationMFA200Response",
     "GetOrganizationPasskey200Response",
+    "GetOrganizationPermissionResponse",
+    "GetOrganizationPermissionsResponse",
     "GetOrganizationResponse",
     "GetOrganizationResponseBilling",
     "GetOrganizationResponseBillingAgreementsInner",
     "GetOrganizationRoleActiveUsersCountResponse",
+    "GetOrganizationRoleResponse",
     "GetOrganizationRoleUsersCountResponse",
     "GetOrganizationRoleUsersResponse",
     "GetOrganizationRoleUsersResponseUsersInner",
+    "GetOrganizationRolesResponse",
     "GetOrganizationUsersResponse",
     "GetOrganizationsResponse",
     "GetOrganizationsUserPermissionsResponse",
@@ -220,6 +245,8 @@ __all__ = [
     "GetUserSessionsResponse",
     "GetUserSessionsResponseSessionsInner",
     "GetWebhooksResponse",
+    "IdentitiesResponse",
+    "IdentitiesResponseIdentitiesInner",
     "Identity",
     "LogoutRedirectUrls",
     "ModelProperty",
@@ -227,6 +254,9 @@ __all__ = [
     "NotFoundResponseErrors",
     "OrganizationInvite",
     "OrganizationItemSchema",
+    "OrganizationPermission",
+    "OrganizationRole",
+    "OrganizationRolePermissionsInner",
     "OrganizationUser",
     "OrganizationUserPermission",
     "OrganizationUserPermissionRolesInner",
@@ -244,6 +274,8 @@ __all__ = [
     "ReplaceConnectionRequestOptions",
     "ReplaceConnectionRequestOptionsOneOf",
     "ReplaceConnectionRequestOptionsOneOf1",
+    "ReplaceConnectionRequestOptionsOneOf2",
+    "ReplaceConnectionRequestOptionsOneOf3",
     "ReplaceLogoutRedirectURLsRequest",
     "ReplaceMFARequest",
     "ReplaceOrganizationMFARequest",
@@ -255,6 +287,7 @@ __all__ = [
     "Roles",
     "RotateApiKeyResponse",
     "RotateApiKeyResponseApiKey",
+    "RotateDirectorySecretResponse",
     "Scopes",
     "SearchUsersResponse",
     "SearchUsersResponseResultsInner",
@@ -267,6 +300,9 @@ __all__ = [
     "UpdateAPIApplicationsRequest",
     "UpdateAPIApplicationsRequestApplicationsInner",
     "UpdateAPIScopeRequest",
+    "UpdateApplicationNativeApp200Response",
+    "UpdateApplicationNativeAppRequest",
+    "UpdateApplicationNativeSignInRequest",
     "UpdateApplicationRequest",
     "UpdateApplicationTokensRequest",
     "UpdateApplicationsPropertyRequest",
@@ -277,16 +313,21 @@ __all__ = [
     "UpdateConnectionRequestOptions",
     "UpdateConnectionRequestOptionsOneOf",
     "UpdateConnectionRequestOptionsOneOf1",
+    "UpdateConnectionRequestOptionsOneOf2",
     "UpdateDirectoryRequest",
     "UpdateDirectoryResponse",
     "UpdateEnvironementFeatureFlagOverrideRequest",
+    "UpdateEnvironmentPoliciesRequest",
+    "UpdateEnvironmentPoliciesResponse",
     "UpdateEnvironmentVariableRequest",
     "UpdateEnvironmentVariableResponse",
     "UpdateIdentityRequest",
     "UpdateOrganizationPasskey200Response",
     "UpdateOrganizationPasskeyRequest",
+    "UpdateOrganizationPermissionRequest",
     "UpdateOrganizationPropertiesRequest",
     "UpdateOrganizationRequest",
+    "UpdateOrganizationRoleRequest",
     "UpdateOrganizationSessionsRequest",
     "UpdateOrganizationUsersRequest",
     "UpdateOrganizationUsersRequestUsersInner",
@@ -328,6 +369,7 @@ from kinde_sdk.management.api.applications_api import ApplicationsApi as Applica
 from kinde_sdk.management.api.billing_agreements_api import BillingAgreementsApi as BillingAgreementsApi
 from kinde_sdk.management.api.billing_entitlements_api import BillingEntitlementsApi as BillingEntitlementsApi
 from kinde_sdk.management.api.billing_meter_usage_api import BillingMeterUsageApi as BillingMeterUsageApi
+from kinde_sdk.management.api.billing_one_time_purchases_api import BillingOneTimePurchasesApi as BillingOneTimePurchasesApi
 from kinde_sdk.management.api.business_api import BusinessApi as BusinessApi
 from kinde_sdk.management.api.callbacks_api import CallbacksApi as CallbacksApi
 from kinde_sdk.management.api.connected_apps_api import ConnectedAppsApi as ConnectedAppsApi
@@ -371,6 +413,7 @@ from kinde_sdk.management.models.add_role_scope_request import AddRoleScopeReque
 from kinde_sdk.management.models.add_role_scope_response import AddRoleScopeResponse as AddRoleScopeResponse
 from kinde_sdk.management.models.api_result import ApiResult as ApiResult
 from kinde_sdk.management.models.application_access_role import ApplicationAccessRole as ApplicationAccessRole
+from kinde_sdk.management.models.application_native_app import ApplicationNativeApp as ApplicationNativeApp
 from kinde_sdk.management.models.applications import Applications as Applications
 from kinde_sdk.management.models.authorize_app_api_response import AuthorizeAppApiResponse as AuthorizeAppApiResponse
 from kinde_sdk.management.models.category import Category as Category
@@ -385,6 +428,8 @@ from kinde_sdk.management.models.create_api_scopes_response import CreateApiScop
 from kinde_sdk.management.models.create_api_scopes_response_scope import CreateApiScopesResponseScope as CreateApiScopesResponseScope
 from kinde_sdk.management.models.create_apis_response import CreateApisResponse as CreateApisResponse
 from kinde_sdk.management.models.create_apis_response_api import CreateApisResponseApi as CreateApisResponseApi
+from kinde_sdk.management.models.create_application_native_app201_response import CreateApplicationNativeApp201Response as CreateApplicationNativeApp201Response
+from kinde_sdk.management.models.create_application_native_app_request import CreateApplicationNativeAppRequest as CreateApplicationNativeAppRequest
 from kinde_sdk.management.models.create_application_request import CreateApplicationRequest as CreateApplicationRequest
 from kinde_sdk.management.models.create_application_response import CreateApplicationResponse as CreateApplicationResponse
 from kinde_sdk.management.models.create_application_response_application import CreateApplicationResponseApplication as CreateApplicationResponseApplication
@@ -397,6 +442,7 @@ from kinde_sdk.management.models.create_connection_request_options import Create
 from kinde_sdk.management.models.create_connection_request_options_one_of import CreateConnectionRequestOptionsOneOf as CreateConnectionRequestOptionsOneOf
 from kinde_sdk.management.models.create_connection_request_options_one_of1 import CreateConnectionRequestOptionsOneOf1 as CreateConnectionRequestOptionsOneOf1
 from kinde_sdk.management.models.create_connection_request_options_one_of2 import CreateConnectionRequestOptionsOneOf2 as CreateConnectionRequestOptionsOneOf2
+from kinde_sdk.management.models.create_connection_request_options_one_of3 import CreateConnectionRequestOptionsOneOf3 as CreateConnectionRequestOptionsOneOf3
 from kinde_sdk.management.models.create_connection_response import CreateConnectionResponse as CreateConnectionResponse
 from kinde_sdk.management.models.create_connection_response_connection import CreateConnectionResponseConnection as CreateConnectionResponseConnection
 from kinde_sdk.management.models.create_directory_request import CreateDirectoryRequest as CreateDirectoryRequest
@@ -412,9 +458,11 @@ from kinde_sdk.management.models.create_meter_usage_record_response import Creat
 from kinde_sdk.management.models.create_organization_invite_request import CreateOrganizationInviteRequest as CreateOrganizationInviteRequest
 from kinde_sdk.management.models.create_organization_invite_response import CreateOrganizationInviteResponse as CreateOrganizationInviteResponse
 from kinde_sdk.management.models.create_organization_invite_response_invite import CreateOrganizationInviteResponseInvite as CreateOrganizationInviteResponseInvite
+from kinde_sdk.management.models.create_organization_permission_request import CreateOrganizationPermissionRequest as CreateOrganizationPermissionRequest
 from kinde_sdk.management.models.create_organization_request import CreateOrganizationRequest as CreateOrganizationRequest
 from kinde_sdk.management.models.create_organization_response import CreateOrganizationResponse as CreateOrganizationResponse
 from kinde_sdk.management.models.create_organization_response_organization import CreateOrganizationResponseOrganization as CreateOrganizationResponseOrganization
+from kinde_sdk.management.models.create_organization_role_request import CreateOrganizationRoleRequest as CreateOrganizationRoleRequest
 from kinde_sdk.management.models.create_organization_user_permission_request import CreateOrganizationUserPermissionRequest as CreateOrganizationUserPermissionRequest
 from kinde_sdk.management.models.create_organization_user_role_request import CreateOrganizationUserRoleRequest as CreateOrganizationUserRoleRequest
 from kinde_sdk.management.models.create_permission_request import CreatePermissionRequest as CreatePermissionRequest
@@ -439,15 +487,20 @@ from kinde_sdk.management.models.create_web_hook_request import CreateWebHookReq
 from kinde_sdk.management.models.create_webhook_response import CreateWebhookResponse as CreateWebhookResponse
 from kinde_sdk.management.models.create_webhook_response_webhook import CreateWebhookResponseWebhook as CreateWebhookResponseWebhook
 from kinde_sdk.management.models.delete_api_response import DeleteApiResponse as DeleteApiResponse
+from kinde_sdk.management.models.delete_billing_agreement200_response import DeleteBillingAgreement200Response as DeleteBillingAgreement200Response
 from kinde_sdk.management.models.delete_directory_response import DeleteDirectoryResponse as DeleteDirectoryResponse
 from kinde_sdk.management.models.delete_environment_variable_response import DeleteEnvironmentVariableResponse as DeleteEnvironmentVariableResponse
 from kinde_sdk.management.models.delete_role_scope_response import DeleteRoleScopeResponse as DeleteRoleScopeResponse
 from kinde_sdk.management.models.delete_webhook_response import DeleteWebhookResponse as DeleteWebhookResponse
 from kinde_sdk.management.models.directory import Directory as Directory
+from kinde_sdk.management.models.directory_with_secret_token import DirectoryWithSecretToken as DirectoryWithSecretToken
+from kinde_sdk.management.models.environment_policies import EnvironmentPolicies as EnvironmentPolicies
 from kinde_sdk.management.models.environment_variable import EnvironmentVariable as EnvironmentVariable
 from kinde_sdk.management.models.error import Error as Error
 from kinde_sdk.management.models.error_response import ErrorResponse as ErrorResponse
 from kinde_sdk.management.models.event_type import EventType as EventType
+from kinde_sdk.management.models.get_api_application_scopes_response import GetApiApplicationScopesResponse as GetApiApplicationScopesResponse
+from kinde_sdk.management.models.get_api_application_scopes_response_scopes_inner import GetApiApplicationScopesResponseScopesInner as GetApiApplicationScopesResponseScopesInner
 from kinde_sdk.management.models.get_api_key_response import GetApiKeyResponse as GetApiKeyResponse
 from kinde_sdk.management.models.get_api_key_response_api_key import GetApiKeyResponseApiKey as GetApiKeyResponseApiKey
 from kinde_sdk.management.models.get_api_keys_response import GetApiKeysResponse as GetApiKeysResponse
@@ -463,6 +516,8 @@ from kinde_sdk.management.models.get_apis_response import GetApisResponse as Get
 from kinde_sdk.management.models.get_apis_response_apis_inner import GetApisResponseApisInner as GetApisResponseApisInner
 from kinde_sdk.management.models.get_apis_response_apis_inner_scopes_inner import GetApisResponseApisInnerScopesInner as GetApisResponseApisInnerScopesInner
 from kinde_sdk.management.models.get_application_access_roles_response import GetApplicationAccessRolesResponse as GetApplicationAccessRolesResponse
+from kinde_sdk.management.models.get_application_native_apps200_response import GetApplicationNativeApps200Response as GetApplicationNativeApps200Response
+from kinde_sdk.management.models.get_application_native_apps200_response_native_sign_in import GetApplicationNativeApps200ResponseNativeSignIn as GetApplicationNativeApps200ResponseNativeSignIn
 from kinde_sdk.management.models.get_application_response import GetApplicationResponse as GetApplicationResponse
 from kinde_sdk.management.models.get_application_response_application import GetApplicationResponseApplication as GetApplicationResponseApplication
 from kinde_sdk.management.models.get_applications_response import GetApplicationsResponse as GetApplicationsResponse
@@ -472,6 +527,11 @@ from kinde_sdk.management.models.get_billing_agreements_response_agreements_inne
 from kinde_sdk.management.models.get_billing_entitlements_response import GetBillingEntitlementsResponse as GetBillingEntitlementsResponse
 from kinde_sdk.management.models.get_billing_entitlements_response_entitlements_inner import GetBillingEntitlementsResponseEntitlementsInner as GetBillingEntitlementsResponseEntitlementsInner
 from kinde_sdk.management.models.get_billing_entitlements_response_plans_inner import GetBillingEntitlementsResponsePlansInner as GetBillingEntitlementsResponsePlansInner
+from kinde_sdk.management.models.get_billing_meter_usage_response import GetBillingMeterUsageResponse as GetBillingMeterUsageResponse
+from kinde_sdk.management.models.get_billing_meter_usage_response_meter_usages_inner import GetBillingMeterUsageResponseMeterUsagesInner as GetBillingMeterUsageResponseMeterUsagesInner
+from kinde_sdk.management.models.get_billing_one_time_purchases_response import GetBillingOneTimePurchasesResponse as GetBillingOneTimePurchasesResponse
+from kinde_sdk.management.models.get_billing_one_time_purchases_response_feature_totals_inner import GetBillingOneTimePurchasesResponseFeatureTotalsInner as GetBillingOneTimePurchasesResponseFeatureTotalsInner
+from kinde_sdk.management.models.get_billing_one_time_purchases_response_one_time_purchases_inner import GetBillingOneTimePurchasesResponseOneTimePurchasesInner as GetBillingOneTimePurchasesResponseOneTimePurchasesInner
 from kinde_sdk.management.models.get_business_response import GetBusinessResponse as GetBusinessResponse
 from kinde_sdk.management.models.get_business_response_business import GetBusinessResponseBusiness as GetBusinessResponseBusiness
 from kinde_sdk.management.models.get_categories_response import GetCategoriesResponse as GetCategoriesResponse
@@ -479,6 +539,7 @@ from kinde_sdk.management.models.get_connections_response import GetConnectionsR
 from kinde_sdk.management.models.get_directories_response import GetDirectoriesResponse as GetDirectoriesResponse
 from kinde_sdk.management.models.get_directory_response import GetDirectoryResponse as GetDirectoryResponse
 from kinde_sdk.management.models.get_environment_feature_flags_response import GetEnvironmentFeatureFlagsResponse as GetEnvironmentFeatureFlagsResponse
+from kinde_sdk.management.models.get_environment_policies_response import GetEnvironmentPoliciesResponse as GetEnvironmentPoliciesResponse
 from kinde_sdk.management.models.get_environment_response import GetEnvironmentResponse as GetEnvironmentResponse
 from kinde_sdk.management.models.get_environment_response_environment import GetEnvironmentResponseEnvironment as GetEnvironmentResponseEnvironment
 from kinde_sdk.management.models.get_environment_response_environment_background_color import GetEnvironmentResponseEnvironmentBackgroundColor as GetEnvironmentResponseEnvironmentBackgroundColor
@@ -496,14 +557,19 @@ from kinde_sdk.management.models.get_organization_feature_flags_response_feature
 from kinde_sdk.management.models.get_organization_invite_response import GetOrganizationInviteResponse as GetOrganizationInviteResponse
 from kinde_sdk.management.models.get_organization_invite_response_roles_inner import GetOrganizationInviteResponseRolesInner as GetOrganizationInviteResponseRolesInner
 from kinde_sdk.management.models.get_organization_invites_response import GetOrganizationInvitesResponse as GetOrganizationInvitesResponse
+from kinde_sdk.management.models.get_organization_mfa200_response import GetOrganizationMFA200Response as GetOrganizationMFA200Response
 from kinde_sdk.management.models.get_organization_passkey200_response import GetOrganizationPasskey200Response as GetOrganizationPasskey200Response
+from kinde_sdk.management.models.get_organization_permission_response import GetOrganizationPermissionResponse as GetOrganizationPermissionResponse
+from kinde_sdk.management.models.get_organization_permissions_response import GetOrganizationPermissionsResponse as GetOrganizationPermissionsResponse
 from kinde_sdk.management.models.get_organization_response import GetOrganizationResponse as GetOrganizationResponse
 from kinde_sdk.management.models.get_organization_response_billing import GetOrganizationResponseBilling as GetOrganizationResponseBilling
 from kinde_sdk.management.models.get_organization_response_billing_agreements_inner import GetOrganizationResponseBillingAgreementsInner as GetOrganizationResponseBillingAgreementsInner
 from kinde_sdk.management.models.get_organization_role_active_users_count_response import GetOrganizationRoleActiveUsersCountResponse as GetOrganizationRoleActiveUsersCountResponse
+from kinde_sdk.management.models.get_organization_role_response import GetOrganizationRoleResponse as GetOrganizationRoleResponse
 from kinde_sdk.management.models.get_organization_role_users_count_response import GetOrganizationRoleUsersCountResponse as GetOrganizationRoleUsersCountResponse
 from kinde_sdk.management.models.get_organization_role_users_response import GetOrganizationRoleUsersResponse as GetOrganizationRoleUsersResponse
 from kinde_sdk.management.models.get_organization_role_users_response_users_inner import GetOrganizationRoleUsersResponseUsersInner as GetOrganizationRoleUsersResponseUsersInner
+from kinde_sdk.management.models.get_organization_roles_response import GetOrganizationRolesResponse as GetOrganizationRolesResponse
 from kinde_sdk.management.models.get_organization_users_response import GetOrganizationUsersResponse as GetOrganizationUsersResponse
 from kinde_sdk.management.models.get_organizations_response import GetOrganizationsResponse as GetOrganizationsResponse
 from kinde_sdk.management.models.get_organizations_user_permissions_response import GetOrganizationsUserPermissionsResponse as GetOrganizationsUserPermissionsResponse
@@ -528,6 +594,8 @@ from kinde_sdk.management.models.get_user_mfa_response_mfa import GetUserMfaResp
 from kinde_sdk.management.models.get_user_sessions_response import GetUserSessionsResponse as GetUserSessionsResponse
 from kinde_sdk.management.models.get_user_sessions_response_sessions_inner import GetUserSessionsResponseSessionsInner as GetUserSessionsResponseSessionsInner
 from kinde_sdk.management.models.get_webhooks_response import GetWebhooksResponse as GetWebhooksResponse
+from kinde_sdk.management.models.identities_response import IdentitiesResponse as IdentitiesResponse
+from kinde_sdk.management.models.identities_response_identities_inner import IdentitiesResponseIdentitiesInner as IdentitiesResponseIdentitiesInner
 from kinde_sdk.management.models.identity import Identity as Identity
 from kinde_sdk.management.models.logout_redirect_urls import LogoutRedirectUrls as LogoutRedirectUrls
 from kinde_sdk.management.models.model_property import ModelProperty as ModelProperty
@@ -535,6 +603,9 @@ from kinde_sdk.management.models.not_found_response import NotFoundResponse as N
 from kinde_sdk.management.models.not_found_response_errors import NotFoundResponseErrors as NotFoundResponseErrors
 from kinde_sdk.management.models.organization_invite import OrganizationInvite as OrganizationInvite
 from kinde_sdk.management.models.organization_item_schema import OrganizationItemSchema as OrganizationItemSchema
+from kinde_sdk.management.models.organization_permission import OrganizationPermission as OrganizationPermission
+from kinde_sdk.management.models.organization_role import OrganizationRole as OrganizationRole
+from kinde_sdk.management.models.organization_role_permissions_inner import OrganizationRolePermissionsInner as OrganizationRolePermissionsInner
 from kinde_sdk.management.models.organization_user import OrganizationUser as OrganizationUser
 from kinde_sdk.management.models.organization_user_permission import OrganizationUserPermission as OrganizationUserPermission
 from kinde_sdk.management.models.organization_user_permission_roles_inner import OrganizationUserPermissionRolesInner as OrganizationUserPermissionRolesInner
@@ -552,6 +623,8 @@ from kinde_sdk.management.models.replace_connection_request import ReplaceConnec
 from kinde_sdk.management.models.replace_connection_request_options import ReplaceConnectionRequestOptions as ReplaceConnectionRequestOptions
 from kinde_sdk.management.models.replace_connection_request_options_one_of import ReplaceConnectionRequestOptionsOneOf as ReplaceConnectionRequestOptionsOneOf
 from kinde_sdk.management.models.replace_connection_request_options_one_of1 import ReplaceConnectionRequestOptionsOneOf1 as ReplaceConnectionRequestOptionsOneOf1
+from kinde_sdk.management.models.replace_connection_request_options_one_of2 import ReplaceConnectionRequestOptionsOneOf2 as ReplaceConnectionRequestOptionsOneOf2
+from kinde_sdk.management.models.replace_connection_request_options_one_of3 import ReplaceConnectionRequestOptionsOneOf3 as ReplaceConnectionRequestOptionsOneOf3
 from kinde_sdk.management.models.replace_logout_redirect_urls_request import ReplaceLogoutRedirectURLsRequest as ReplaceLogoutRedirectURLsRequest
 from kinde_sdk.management.models.replace_mfa_request import ReplaceMFARequest as ReplaceMFARequest
 from kinde_sdk.management.models.replace_organization_mfa_request import ReplaceOrganizationMFARequest as ReplaceOrganizationMFARequest
@@ -563,6 +636,7 @@ from kinde_sdk.management.models.role_system_permissions_response import RoleSys
 from kinde_sdk.management.models.roles import Roles as Roles
 from kinde_sdk.management.models.rotate_api_key_response import RotateApiKeyResponse as RotateApiKeyResponse
 from kinde_sdk.management.models.rotate_api_key_response_api_key import RotateApiKeyResponseApiKey as RotateApiKeyResponseApiKey
+from kinde_sdk.management.models.rotate_directory_secret_response import RotateDirectorySecretResponse as RotateDirectorySecretResponse
 from kinde_sdk.management.models.scopes import Scopes as Scopes
 from kinde_sdk.management.models.search_users_response import SearchUsersResponse as SearchUsersResponse
 from kinde_sdk.management.models.search_users_response_results_inner import SearchUsersResponseResultsInner as SearchUsersResponseResultsInner
@@ -575,6 +649,9 @@ from kinde_sdk.management.models.system_permissions import SystemPermissions as 
 from kinde_sdk.management.models.update_api_applications_request import UpdateAPIApplicationsRequest as UpdateAPIApplicationsRequest
 from kinde_sdk.management.models.update_api_applications_request_applications_inner import UpdateAPIApplicationsRequestApplicationsInner as UpdateAPIApplicationsRequestApplicationsInner
 from kinde_sdk.management.models.update_api_scope_request import UpdateAPIScopeRequest as UpdateAPIScopeRequest
+from kinde_sdk.management.models.update_application_native_app200_response import UpdateApplicationNativeApp200Response as UpdateApplicationNativeApp200Response
+from kinde_sdk.management.models.update_application_native_app_request import UpdateApplicationNativeAppRequest as UpdateApplicationNativeAppRequest
+from kinde_sdk.management.models.update_application_native_sign_in_request import UpdateApplicationNativeSignInRequest as UpdateApplicationNativeSignInRequest
 from kinde_sdk.management.models.update_application_request import UpdateApplicationRequest as UpdateApplicationRequest
 from kinde_sdk.management.models.update_application_tokens_request import UpdateApplicationTokensRequest as UpdateApplicationTokensRequest
 from kinde_sdk.management.models.update_applications_property_request import UpdateApplicationsPropertyRequest as UpdateApplicationsPropertyRequest
@@ -585,16 +662,21 @@ from kinde_sdk.management.models.update_connection_request import UpdateConnecti
 from kinde_sdk.management.models.update_connection_request_options import UpdateConnectionRequestOptions as UpdateConnectionRequestOptions
 from kinde_sdk.management.models.update_connection_request_options_one_of import UpdateConnectionRequestOptionsOneOf as UpdateConnectionRequestOptionsOneOf
 from kinde_sdk.management.models.update_connection_request_options_one_of1 import UpdateConnectionRequestOptionsOneOf1 as UpdateConnectionRequestOptionsOneOf1
+from kinde_sdk.management.models.update_connection_request_options_one_of2 import UpdateConnectionRequestOptionsOneOf2 as UpdateConnectionRequestOptionsOneOf2
 from kinde_sdk.management.models.update_directory_request import UpdateDirectoryRequest as UpdateDirectoryRequest
 from kinde_sdk.management.models.update_directory_response import UpdateDirectoryResponse as UpdateDirectoryResponse
 from kinde_sdk.management.models.update_environement_feature_flag_override_request import UpdateEnvironementFeatureFlagOverrideRequest as UpdateEnvironementFeatureFlagOverrideRequest
+from kinde_sdk.management.models.update_environment_policies_request import UpdateEnvironmentPoliciesRequest as UpdateEnvironmentPoliciesRequest
+from kinde_sdk.management.models.update_environment_policies_response import UpdateEnvironmentPoliciesResponse as UpdateEnvironmentPoliciesResponse
 from kinde_sdk.management.models.update_environment_variable_request import UpdateEnvironmentVariableRequest as UpdateEnvironmentVariableRequest
 from kinde_sdk.management.models.update_environment_variable_response import UpdateEnvironmentVariableResponse as UpdateEnvironmentVariableResponse
 from kinde_sdk.management.models.update_identity_request import UpdateIdentityRequest as UpdateIdentityRequest
 from kinde_sdk.management.models.update_organization_passkey200_response import UpdateOrganizationPasskey200Response as UpdateOrganizationPasskey200Response
 from kinde_sdk.management.models.update_organization_passkey_request import UpdateOrganizationPasskeyRequest as UpdateOrganizationPasskeyRequest
+from kinde_sdk.management.models.update_organization_permission_request import UpdateOrganizationPermissionRequest as UpdateOrganizationPermissionRequest
 from kinde_sdk.management.models.update_organization_properties_request import UpdateOrganizationPropertiesRequest as UpdateOrganizationPropertiesRequest
 from kinde_sdk.management.models.update_organization_request import UpdateOrganizationRequest as UpdateOrganizationRequest
+from kinde_sdk.management.models.update_organization_role_request import UpdateOrganizationRoleRequest as UpdateOrganizationRoleRequest
 from kinde_sdk.management.models.update_organization_sessions_request import UpdateOrganizationSessionsRequest as UpdateOrganizationSessionsRequest
 from kinde_sdk.management.models.update_organization_users_request import UpdateOrganizationUsersRequest as UpdateOrganizationUsersRequest
 from kinde_sdk.management.models.update_organization_users_request_users_inner import UpdateOrganizationUsersRequestUsersInner as UpdateOrganizationUsersRequestUsersInner

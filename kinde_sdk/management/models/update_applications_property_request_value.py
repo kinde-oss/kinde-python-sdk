@@ -26,7 +26,7 @@ UPDATEAPPLICATIONSPROPERTYREQUESTVALUE_ONE_OF_SCHEMAS = ["bool", "str"]
 
 class UpdateApplicationsPropertyRequestValue(BaseModel):
     """
-    The new value for the property
+    The new value for the property. Send an empty string to unset the property, so it reads back as not set.
     """
     # data type: str
     oneof_schema_1_validator: Optional[StrictStr] = None

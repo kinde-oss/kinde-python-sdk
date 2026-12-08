@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Step-up authentication (RFC 9470)**: `LoginOptions.ACR_VALUES` and `LoginOptions.MAX_AGE` on
+  `login()` and `register()`; `step_up()`, `get_authentication_context()`,
+  `has_authentication_context()` and `is_step_up_supported()` on `OAuth`, `AsyncOAuth` and
+  `SmartOAuth`; `UnmetAuthenticationRequirementsError` and `LoginRequiredError`, raised by
+  `handle_redirect()` and by the Flask and FastAPI `/callback` routes after `state` is validated.
+  Opt-in: existing login URLs are unchanged. See "Step-up authentication" in the README.
+
 ### Security
 - **Secrets in session storage**: `client_secret` is no longer written to session storage
   (which may be a browser cookie); it is kept in process memory. Legacy sessions that still
@@ -37,6 +45,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - Callbacks without a `state` parameter, and token responses without an ID token (e.g. custom
   scopes that omit `openid`), are now rejected.
+- **Auth**: The tokens from an authorization callback now replace the session's access, ID and
+  refresh tokens. Previously a refresh token from an earlier sign-in was kept when the new
+  response had none.
+- **Auth**: `acr_values` and `max_age` inside `auth_params` are no longer sent when unset
+  (`None` or empty). An invalid `max_age`, or an `acr_values` that is not a string or a list
+  of strings, raises `ValueError`.
+- **Auth**: Top-level `acr_values` and `max_age` keys in the login options were silently
+  ignored and are now sent, after validation. `max_age` must be an `int`, so for example
+  `login({"max_age": "300"})` now raises `ValueError`.
 
 ### Fixed
 - **Token refresh deadlock**: `TokenManager.get_access_token()` hung forever when the access
@@ -65,6 +82,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Refreshed tokens persisted**: tokens from a refresh were only kept in process memory, so with
   server-side or cookie sessions, a restart or another worker kept using (and refreshing with) the
   old ones. `UserSession` now writes them back to session storage after every refresh.
+- **Session tokens across workers**: tokens are now saved in the session with a revision, and
+  each worker process follows the newest one. A worker that had cached a session picks up tokens
+  stored by another worker (a step-up, a refresh or a later sign-in), and an older copy of the
+  session written back by an overlapping request is ignored and repaired.
+- **Flask**: The `/callback` route keeps the post-login redirect location when it rejects a
+  callback, instead of dropping it before the callback is validated.
 - **StorageManager.reset() deadlock**: `reset()` held the class lock while calling `initialize()`,
   which takes the same non-reentrant lock; the lock is now reentrant.
 - **KindeSessionManagement**: the standalone-only guard never fired, because constructing the

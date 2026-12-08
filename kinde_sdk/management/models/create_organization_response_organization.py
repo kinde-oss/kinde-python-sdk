@@ -18,7 +18,7 @@ import pprint
 import re  # noqa: F401
 import json
 
-from pydantic import BaseModel, ConfigDict, Field, StrictStr
+from pydantic import BaseModel, ConfigDict, Field, StrictInt, StrictStr
 from typing import Any, ClassVar, Dict, List, Optional
 from typing import Optional, Set
 from typing_extensions import Self
@@ -29,7 +29,11 @@ class CreateOrganizationResponseOrganization(BaseModel):
     """ # noqa: E501
     code: Optional[StrictStr] = Field(default=None, description="The organization's unique code.")
     billing_customer_id: Optional[StrictStr] = Field(default=None, description="The billing customer id if the organization was created with the is_create_billing_customer as true")
-    __properties: ClassVar[List[str]] = ["code", "billing_customer_id"]
+    agreement_id: Optional[StrictStr] = Field(default=None, description="The billing agreement id if the organization was created with is_create_billing_customer as true")
+    plan_version: Optional[StrictInt] = Field(default=None, description="The published version number assigned with that agreement")
+    plan_code: Optional[StrictStr] = Field(default=None, description="The published version's code. This can differ from billing_plan_code on the request after a draft edit.")
+    plan_name: Optional[StrictStr] = Field(default=None, description="The published version's name. A draft rename is not returned.")
+    __properties: ClassVar[List[str]] = ["code", "billing_customer_id", "agreement_id", "plan_version", "plan_code", "plan_name"]
 
     model_config = ConfigDict(
         populate_by_name=True,
@@ -70,6 +74,21 @@ class CreateOrganizationResponseOrganization(BaseModel):
             exclude=excluded_fields,
             exclude_none=True,
         )
+        # set to None if plan_version (nullable) is None
+        # and model_fields_set contains the field
+        if self.plan_version is None and "plan_version" in self.model_fields_set:
+            _dict['plan_version'] = None
+
+        # set to None if plan_code (nullable) is None
+        # and model_fields_set contains the field
+        if self.plan_code is None and "plan_code" in self.model_fields_set:
+            _dict['plan_code'] = None
+
+        # set to None if plan_name (nullable) is None
+        # and model_fields_set contains the field
+        if self.plan_name is None and "plan_name" in self.model_fields_set:
+            _dict['plan_name'] = None
+
         return _dict
 
     @classmethod
@@ -83,7 +102,11 @@ class CreateOrganizationResponseOrganization(BaseModel):
 
         _obj = cls.model_validate({
             "code": obj.get("code"),
-            "billing_customer_id": obj.get("billing_customer_id")
+            "billing_customer_id": obj.get("billing_customer_id"),
+            "agreement_id": obj.get("agreement_id"),
+            "plan_version": obj.get("plan_version"),
+            "plan_code": obj.get("plan_code"),
+            "plan_name": obj.get("plan_name")
         })
         return _obj
 

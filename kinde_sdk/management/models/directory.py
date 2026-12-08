@@ -19,7 +19,7 @@ import re  # noqa: F401
 import json
 
 from datetime import datetime
-from pydantic import BaseModel, ConfigDict, Field, StrictStr, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictStr, field_validator
 from typing import Any, ClassVar, Dict, List, Optional
 from typing import Optional, Set
 from typing_extensions import Self
@@ -31,16 +31,18 @@ class Directory(BaseModel):
     id: Optional[StrictStr] = Field(default=None, description="The unique ID for the SCIM directory.")
     directory_name: Optional[StrictStr] = Field(default=None, description="The name of the SCIM directory.")
     directory_endpoint_id: Optional[StrictStr] = Field(default=None, description="The endpoint ID for the SCIM directory.")
-    secret_token: Optional[StrictStr] = Field(default=None, description="The secret token for SCIM authentication.")
     status: Optional[StrictStr] = Field(default=None, description="The current status of the SCIM directory.")
+    is_enabled: Optional[StrictBool] = Field(default=None, description="Whether the directory is enforced. A disabled directory still accepts users and groups from your identity provider, but the organization is not managed by directory sync yet: members the directory did not provision keep their access, and members can be added by other means. ")
     organization_code: Optional[StrictStr] = Field(default=None, description="The organization code this directory belongs to.")
     enterprise_connection_id: Optional[StrictStr] = Field(default=None, description="The enterprise connection ID used for SCIM-provisioned users.")
     enterprise_connection_name: Optional[StrictStr] = Field(default=None, description="The display name of the selected enterprise connection.")
     last_sync_started_at: Optional[datetime] = Field(default=None, description="When the last sync started.")
     last_sync_completed_at: Optional[datetime] = Field(default=None, description="When the last sync completed.")
     last_sync_error: Optional[StrictStr] = Field(default=None, description="The last sync error message.")
+    is_user_created_webhook_enabled: Optional[StrictBool] = Field(default=None, description="Whether the directory sends a `user.created` webhook event when it provisions a new user.")
+    is_user_updated_webhook_enabled: Optional[StrictBool] = Field(default=None, description="Whether the directory sends a `user.updated` webhook event when it changes, suspends, restores or re-provisions a user.")
     created_on: Optional[datetime] = Field(default=None, description="When the directory was created.")
-    __properties: ClassVar[List[str]] = ["id", "directory_name", "directory_endpoint_id", "secret_token", "status", "organization_code", "enterprise_connection_id", "enterprise_connection_name", "last_sync_started_at", "last_sync_completed_at", "last_sync_error", "created_on"]
+    __properties: ClassVar[List[str]] = ["id", "directory_name", "directory_endpoint_id", "status", "is_enabled", "organization_code", "enterprise_connection_id", "enterprise_connection_name", "last_sync_started_at", "last_sync_completed_at", "last_sync_error", "is_user_created_webhook_enabled", "is_user_updated_webhook_enabled", "created_on"]
 
     @field_validator('status')
     def status_validate_enum(cls, value):
@@ -131,14 +133,16 @@ class Directory(BaseModel):
             "id": obj.get("id"),
             "directory_name": obj.get("directory_name"),
             "directory_endpoint_id": obj.get("directory_endpoint_id"),
-            "secret_token": obj.get("secret_token"),
             "status": obj.get("status"),
+            "is_enabled": obj.get("is_enabled"),
             "organization_code": obj.get("organization_code"),
             "enterprise_connection_id": obj.get("enterprise_connection_id"),
             "enterprise_connection_name": obj.get("enterprise_connection_name"),
             "last_sync_started_at": obj.get("last_sync_started_at"),
             "last_sync_completed_at": obj.get("last_sync_completed_at"),
             "last_sync_error": obj.get("last_sync_error"),
+            "is_user_created_webhook_enabled": obj.get("is_user_created_webhook_enabled"),
+            "is_user_updated_webhook_enabled": obj.get("is_user_updated_webhook_enabled"),
             "created_on": obj.get("created_on")
         })
         return _obj

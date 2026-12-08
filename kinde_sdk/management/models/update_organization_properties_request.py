@@ -27,7 +27,7 @@ class UpdateOrganizationPropertiesRequest(BaseModel):
     """
     UpdateOrganizationPropertiesRequest
     """ # noqa: E501
-    properties: Dict[str, Any] = Field(description="Property keys and values")
+    properties: Dict[str, Any] = Field(description="Property keys and values. Set a value to an empty string or null to unset it.")
     __properties: ClassVar[List[str]] = ["properties"]
 
     model_config = ConfigDict(

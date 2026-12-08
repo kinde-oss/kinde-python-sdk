@@ -361,7 +361,7 @@ class CallbacksApi:
     ) -> SuccessResponse:
         """Add Redirect Callback URLs
 
-        Add additional redirect callback URLs.  <div>   <code>create:applications_redirect_uris</code> </div> 
+        Add additional redirect callback URLs.  <div>   <code>create:application_redirect_uris</code> </div> 
 
         :param app_id: The identifier for the application. (required)
         :type app_id: str
@@ -435,7 +435,7 @@ class CallbacksApi:
     ) -> ApiResponse[SuccessResponse]:
         """Add Redirect Callback URLs
 
-        Add additional redirect callback URLs.  <div>   <code>create:applications_redirect_uris</code> </div> 
+        Add additional redirect callback URLs.  <div>   <code>create:application_redirect_uris</code> </div> 
 
         :param app_id: The identifier for the application. (required)
         :type app_id: str
@@ -509,7 +509,7 @@ class CallbacksApi:
     ) -> RESTResponseType:
         """Add Redirect Callback URLs
 
-        Add additional redirect callback URLs.  <div>   <code>create:applications_redirect_uris</code> </div> 
+        Add additional redirect callback URLs.  <div>   <code>create:application_redirect_uris</code> </div> 
 
         :param app_id: The identifier for the application. (required)
         :type app_id: str
@@ -660,7 +660,7 @@ class CallbacksApi:
     ) -> SuccessResponse:
         """Delete Callback URLs
 
-        Delete callback URLs.  <div>   <code>delete:applications_redirect_uris</code> </div> 
+        Delete callback URLs.  <div>   <code>delete:application_redirect_uris</code> </div> 
 
         :param app_id: The identifier for the application. (required)
         :type app_id: str
@@ -734,7 +734,7 @@ class CallbacksApi:
     ) -> ApiResponse[SuccessResponse]:
         """Delete Callback URLs
 
-        Delete callback URLs.  <div>   <code>delete:applications_redirect_uris</code> </div> 
+        Delete callback URLs.  <div>   <code>delete:application_redirect_uris</code> </div> 
 
         :param app_id: The identifier for the application. (required)
         :type app_id: str
@@ -808,7 +808,7 @@ class CallbacksApi:
     ) -> RESTResponseType:
         """Delete Callback URLs
 
-        Delete callback URLs.  <div>   <code>delete:applications_redirect_uris</code> </div> 
+        Delete callback URLs.  <div>   <code>delete:application_redirect_uris</code> </div> 
 
         :param app_id: The identifier for the application. (required)
         :type app_id: str
@@ -2074,7 +2074,7 @@ class CallbacksApi:
     ) -> SuccessResponse:
         """Replace Redirect Callback URLs
 
-        Replace all redirect callback URLs.  <div>   <code>update:applications_redirect_uris</code> </div> 
+        Replace all redirect callback URLs.  <div>   <code>update:application_redirect_uris</code> </div> 
 
         :param app_id: The identifier for the application. (required)
         :type app_id: str
@@ -2148,7 +2148,7 @@ class CallbacksApi:
     ) -> ApiResponse[SuccessResponse]:
         """Replace Redirect Callback URLs
 
-        Replace all redirect callback URLs.  <div>   <code>update:applications_redirect_uris</code> </div> 
+        Replace all redirect callback URLs.  <div>   <code>update:application_redirect_uris</code> </div> 
 
         :param app_id: The identifier for the application. (required)
         :type app_id: str
@@ -2222,7 +2222,7 @@ class CallbacksApi:
     ) -> RESTResponseType:
         """Replace Redirect Callback URLs
 
-        Replace all redirect callback URLs.  <div>   <code>update:applications_redirect_uris</code> </div> 
+        Replace all redirect callback URLs.  <div>   <code>update:application_redirect_uris</code> </div> 
 
         :param app_id: The identifier for the application. (required)
         :type app_id: str

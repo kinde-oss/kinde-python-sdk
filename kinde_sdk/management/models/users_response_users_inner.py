@@ -40,7 +40,7 @@ class UsersResponseUsersInner(BaseModel):
     is_suspended: Optional[StrictBool] = Field(default=None, description="Whether the user is currently suspended or not.")
     picture: Optional[StrictStr] = Field(default=None, description="User's profile picture URL.")
     total_sign_ins: Optional[StrictInt] = Field(default=None, description="Total number of user sign ins.")
-    failed_sign_ins: Optional[StrictInt] = Field(default=None, description="Number of consecutive failed user sign ins.")
+    failed_sign_ins: Optional[StrictInt] = Field(default=None, description="Total number of failed user sign-in attempts.")
     last_signed_in: Optional[StrictStr] = Field(default=None, description="Last sign in date in ISO 8601 format.")
     created_on: Optional[StrictStr] = Field(default=None, description="Date of user creation in ISO 8601 format.")
     last_organization_sign_ins: Optional[List[UsersResponseUsersInnerLastOrganizationSignInsInner]] = Field(default=None, description="Array of organization sign-in information for the user.")

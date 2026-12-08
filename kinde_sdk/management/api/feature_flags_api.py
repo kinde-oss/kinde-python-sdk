@@ -619,7 +619,7 @@ class FeatureFlagsApi:
     ) -> SuccessResponse:
         """Replace Feature Flag
 
-        Update feature flag.  <div>   <code>update:feature_flags</code> </div> 
+        Update feature flag.  While the flag has overrides in this environment, a change to its type or override level is refused with `DELETE_NOT_ALLOWED`. Remove the overrides first.  If no flag has this key, a new flag is created with it, and the response code is `FEATURE_FLAG_CREATED`. This also needs the `create:feature_flags` scope, and without it the request is refused with 403 and the error code `SCOPE_MISSING`. The same limits and key format as creating a flag apply.  <div>   <code>update:feature_flags</code> </div> 
 
         :param feature_flag_key: The key identifier for the feature flag. (required)
         :type feature_flag_key: str
@@ -709,7 +709,7 @@ class FeatureFlagsApi:
     ) -> ApiResponse[SuccessResponse]:
         """Replace Feature Flag
 
-        Update feature flag.  <div>   <code>update:feature_flags</code> </div> 
+        Update feature flag.  While the flag has overrides in this environment, a change to its type or override level is refused with `DELETE_NOT_ALLOWED`. Remove the overrides first.  If no flag has this key, a new flag is created with it, and the response code is `FEATURE_FLAG_CREATED`. This also needs the `create:feature_flags` scope, and without it the request is refused with 403 and the error code `SCOPE_MISSING`. The same limits and key format as creating a flag apply.  <div>   <code>update:feature_flags</code> </div> 
 
         :param feature_flag_key: The key identifier for the feature flag. (required)
         :type feature_flag_key: str
@@ -799,7 +799,7 @@ class FeatureFlagsApi:
     ) -> RESTResponseType:
         """Replace Feature Flag
 
-        Update feature flag.  <div>   <code>update:feature_flags</code> </div> 
+        Update feature flag.  While the flag has overrides in this environment, a change to its type or override level is refused with `DELETE_NOT_ALLOWED`. Remove the overrides first.  If no flag has this key, a new flag is created with it, and the response code is `FEATURE_FLAG_CREATED`. This also needs the `create:feature_flags` scope, and without it the request is refused with 403 and the error code `SCOPE_MISSING`. The same limits and key format as creating a flag apply.  <div>   <code>update:feature_flags</code> </div> 
 
         :param feature_flag_key: The key identifier for the feature flag. (required)
         :type feature_flag_key: str

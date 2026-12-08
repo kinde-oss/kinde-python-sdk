@@ -27,7 +27,7 @@ class CreateUserIdentityRequest(BaseModel):
     """
     CreateUserIdentityRequest
     """ # noqa: E501
-    value: Optional[StrictStr] = Field(default=None, description="The email address, social identity, or username of the user.")
+    value: Optional[StrictStr] = Field(default=None, description="The identity value, which depends on the type.  - `email`: the email address. - `username`: the username. - `phone`: the phone number, with `phone_country_id`. - `social`: the user's ID with the social provider. - `enterprise`: an email-formatted value that is compared, ignoring case, with what the identity provider sends at sign-in. For Microsoft Entra ID OAuth 2.0 connections, use the user principal name (UPN), which can differ from the user's mailbox address. A connection owned by an organization also matches the email address Entra sends, for users who are already members of that organization. For Microsoft Entra ID WS-Federation connections, use the email address Entra sends for the user, or their UPN if it sends none. For other enterprise connections, use the email the user signs in with, or the email the identity provider returns. ")
     type: Optional[StrictStr] = Field(default=None, description="The identity type")
     phone_country_id: Optional[StrictStr] = Field(default=None, description="The country code for the phone number, only required when identity type is 'phone'.")
     connection_id: Optional[StrictStr] = Field(default=None, description="The social or enterprise connection ID, only required when identity type is 'social' or 'enterprise'.")

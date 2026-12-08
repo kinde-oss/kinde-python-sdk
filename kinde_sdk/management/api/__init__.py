@@ -7,6 +7,7 @@ from kinde_sdk.management.api.applications_api import ApplicationsApi
 from kinde_sdk.management.api.billing_agreements_api import BillingAgreementsApi
 from kinde_sdk.management.api.billing_entitlements_api import BillingEntitlementsApi
 from kinde_sdk.management.api.billing_meter_usage_api import BillingMeterUsageApi
+from kinde_sdk.management.api.billing_one_time_purchases_api import BillingOneTimePurchasesApi
 from kinde_sdk.management.api.business_api import BusinessApi
 from kinde_sdk.management.api.callbacks_api import CallbacksApi
 from kinde_sdk.management.api.connected_apps_api import ConnectedAppsApi

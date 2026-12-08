@@ -18,7 +18,7 @@ import pprint
 import re  # noqa: F401
 import json
 
-from pydantic import BaseModel, ConfigDict, Field, StrictStr, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictStr, field_validator
 from typing import Any, ClassVar, Dict, List, Optional
 from typing import Optional, Set
 from typing_extensions import Self
@@ -31,7 +31,8 @@ class CreateDirectoryRequest(BaseModel):
     directory_name: Optional[StrictStr] = Field(default=None, description="An optional descriptive name for the SCIM directory.")
     provider_code: Optional[StrictStr] = Field(default=None, description="The SCIM provider code to use for this directory. When omitted, the provider is inferred from the organization enterprise authentication method. If the inferred (or explicit) provider is disabled or missing endpoint configuration, INVALID_PROVIDER is returned. ")
     enterprise_connection_id: Optional[StrictStr] = Field(default=None, description="The enterprise connection ID to associate with this directory for SCIM-provisioned users. Required when the organization has multiple enabled enterprise connections. ")
-    __properties: ClassVar[List[str]] = ["org_code", "directory_name", "provider_code", "enterprise_connection_id"]
+    is_enabled: Optional[StrictBool] = Field(default=False, description="Whether the directory is enforced as soon as it is created. Defaults to false: the directory starts disabled, so you can sync users and groups from your identity provider first and enable it with the update endpoint when you are ready. While disabled, the identity provider can provision as normal, but the organization is not managed by directory sync. Send true to enforce it at once. ")
+    __properties: ClassVar[List[str]] = ["org_code", "directory_name", "provider_code", "enterprise_connection_id", "is_enabled"]
 
     @field_validator('provider_code')
     def provider_code_validate_enum(cls, value):
@@ -97,7 +98,8 @@ class CreateDirectoryRequest(BaseModel):
             "org_code": obj.get("org_code"),
             "directory_name": obj.get("directory_name"),
             "provider_code": obj.get("provider_code"),
-            "enterprise_connection_id": obj.get("enterprise_connection_id")
+            "enterprise_connection_id": obj.get("enterprise_connection_id"),
+            "is_enabled": obj.get("is_enabled") if obj.get("is_enabled") is not None else False
         })
         return _obj
 

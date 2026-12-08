@@ -20,7 +20,7 @@ import json
 
 from pydantic import BaseModel, ConfigDict, Field, StrictStr
 from typing import Any, ClassVar, Dict, List, Optional
-from kinde_sdk.management.models.directory import Directory
+from kinde_sdk.management.models.directory_with_secret_token import DirectoryWithSecretToken
 from typing import Optional, Set
 from typing_extensions import Self
 
@@ -30,7 +30,7 @@ class CreateDirectoryResponse(BaseModel):
     """ # noqa: E501
     code: Optional[StrictStr] = Field(default=None, description="Response code.")
     message: Optional[StrictStr] = Field(default=None, description="Response message.")
-    directory: Optional[Directory] = None
+    directory: Optional[DirectoryWithSecretToken] = None
     __properties: ClassVar[List[str]] = ["code", "message", "directory"]
 
     model_config = ConfigDict(
@@ -89,7 +89,7 @@ class CreateDirectoryResponse(BaseModel):
         _obj = cls.model_validate({
             "code": obj.get("code"),
             "message": obj.get("message"),
-            "directory": Directory.from_dict(obj["directory"]) if obj.get("directory") is not None else None
+            "directory": DirectoryWithSecretToken.from_dict(obj["directory"]) if obj.get("directory") is not None else None
         })
         return _obj
 

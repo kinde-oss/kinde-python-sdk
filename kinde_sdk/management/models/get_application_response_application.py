@@ -31,7 +31,7 @@ class GetApplicationResponseApplication(BaseModel):
     name: Optional[StrictStr] = Field(default=None, description="The application's name.")
     type: Optional[StrictStr] = Field(default=None, description="The application's type.")
     client_id: Optional[StrictStr] = Field(default=None, description="The application's client ID.")
-    client_secret: Optional[StrictStr] = Field(default=None, description="The application's client secret.")
+    client_secret: Optional[StrictStr] = Field(default=None, description="The application's client secret. Returned only when the credential you call with also holds `read:application_secrets`; otherwise the field is left out. ")
     login_uri: Optional[StrictStr] = Field(default=None, description="The default login route for resolving session issues.")
     homepage_uri: Optional[StrictStr] = Field(default=None, description="The homepage link to your application.")
     has_cancel_button: Optional[StrictBool] = Field(default=None, description="Whether the application has a cancel button to allow users to exit the auth flow [Beta].")
@@ -51,8 +51,8 @@ class GetApplicationResponseApplication(BaseModel):
         if value is None:
             return value
 
-        if value not in set(['m2m', 'reg', 'spa', 'device']):
-            raise ValueError("must be one of enum values ('m2m', 'reg', 'spa', 'device')")
+        if value not in set(['m2m', 'reg', 'spa', 'device', 'dcr_application']):
+            raise ValueError("must be one of enum values ('m2m', 'reg', 'spa', 'device', 'dcr_application')")
         return value
 
     model_config = ConfigDict(

@@ -19,7 +19,7 @@ import re  # noqa: F401
 import json
 
 from datetime import datetime
-from pydantic import BaseModel, ConfigDict, Field, StrictStr, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictInt, StrictStr, field_validator
 from typing import Any, ClassVar, Dict, List, Optional
 from typing import Optional, Set
 from typing_extensions import Self
@@ -30,9 +30,9 @@ class CreateMeterUsageRecordRequest(BaseModel):
     """ # noqa: E501
     customer_agreement_id: StrictStr = Field(description="The billing agreement against which to record usage")
     billing_feature_code: StrictStr = Field(description="The code of the feature within the agreement against which to record usage")
-    meter_value: StrictStr = Field(description="The value of usage to record")
-    meter_usage_timestamp: Optional[datetime] = Field(default=None, description="The date and time the usage needs to be recorded for (defaults to current date/time)")
-    meter_type_code: Optional[StrictStr] = Field(default=None, description="Absolutes overrides the current usage")
+    meter_value: StrictInt = Field(description="The value of usage to record. Must be greater than zero. For absolute this becomes the new running total. For delta this is added to the last calculated running total. ")
+    meter_usage_timestamp: Optional[datetime] = Field(default=None, description="When this event happened. Defaults to the current date and time. Stored on the record and, for plan-metered entitlements, sent to the billing provider. Not used to choose a billing cycle, to order this record against earlier ones, or to calculate the running total. A timestamp in the past still replaces (absolute) or adds to (delta) the last calculated total. ")
+    meter_type_code: Optional[StrictStr] = Field(default='absolute', description="How this record updates the running total. `absolute` replaces the last calculated total with `meter_value`. `delta` adds `meter_value` to the last calculated total. The caller is responsible for sending the correct type. See the operation description for which total is updated (current billing cycle vs never-expires lifetime). ")
     __properties: ClassVar[List[str]] = ["customer_agreement_id", "billing_feature_code", "meter_value", "meter_usage_timestamp", "meter_type_code"]
 
     @field_validator('meter_type_code')
@@ -100,7 +100,7 @@ class CreateMeterUsageRecordRequest(BaseModel):
             "billing_feature_code": obj.get("billing_feature_code"),
             "meter_value": obj.get("meter_value"),
             "meter_usage_timestamp": obj.get("meter_usage_timestamp"),
-            "meter_type_code": obj.get("meter_type_code")
+            "meter_type_code": obj.get("meter_type_code") if obj.get("meter_type_code") is not None else 'absolute'
         })
         return _obj
 

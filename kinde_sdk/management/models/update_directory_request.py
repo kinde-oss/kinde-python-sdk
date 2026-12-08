@@ -18,7 +18,7 @@ import pprint
 import re  # noqa: F401
 import json
 
-from pydantic import BaseModel, ConfigDict, Field, StrictStr
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictStr
 from typing import Any, ClassVar, Dict, List, Optional
 from typing import Optional, Set
 from typing_extensions import Self
@@ -28,7 +28,10 @@ class UpdateDirectoryRequest(BaseModel):
     UpdateDirectoryRequest
     """ # noqa: E501
     directory_name: Optional[StrictStr] = Field(default=None, description="A descriptive name for the SCIM directory.")
-    __properties: ClassVar[List[str]] = ["directory_name"]
+    is_enabled: Optional[StrictBool] = Field(default=None, description="Enable or disable the directory. A disabled directory keeps syncing users and groups from your identity provider, but the organization stops being managed by directory sync: members it did not provision get their access back. Disabling also requires the `delete:scim_directories` scope. ")
+    is_user_created_webhook_enabled: Optional[StrictBool] = Field(default=None, description="Send a `user.created` webhook event (source `scim`) when the directory provisions a new user. Off by default: provisioning is treated like an import. ")
+    is_user_updated_webhook_enabled: Optional[StrictBool] = Field(default=None, description="Send a `user.updated` webhook event (source `scim`) when the directory changes, suspends, restores or re-provisions a user. On by default. ")
+    __properties: ClassVar[List[str]] = ["directory_name", "is_enabled", "is_user_created_webhook_enabled", "is_user_updated_webhook_enabled"]
 
     model_config = ConfigDict(
         populate_by_name=True,
@@ -81,7 +84,10 @@ class UpdateDirectoryRequest(BaseModel):
             return cls.model_validate(obj)
 
         _obj = cls.model_validate({
-            "directory_name": obj.get("directory_name")
+            "directory_name": obj.get("directory_name"),
+            "is_enabled": obj.get("is_enabled"),
+            "is_user_created_webhook_enabled": obj.get("is_user_created_webhook_enabled"),
+            "is_user_updated_webhook_enabled": obj.get("is_user_updated_webhook_enabled")
         })
         return _obj
 

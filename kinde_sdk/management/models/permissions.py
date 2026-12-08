@@ -18,7 +18,7 @@ import pprint
 import re  # noqa: F401
 import json
 
-from pydantic import BaseModel, ConfigDict, Field, StrictStr
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictStr
 from typing import Any, ClassVar, Dict, List, Optional
 from typing import Optional, Set
 from typing_extensions import Self
@@ -31,7 +31,8 @@ class Permissions(BaseModel):
     key: Optional[StrictStr] = Field(default=None, description="The permission identifier to use in code.")
     name: Optional[StrictStr] = Field(default=None, description="The permission's name.")
     description: Optional[StrictStr] = Field(default=None, description="The permission's description.")
-    __properties: ClassVar[List[str]] = ["id", "key", "name", "description"]
+    is_organization_role_assignable: Optional[StrictBool] = Field(default=None, description="Whether organizations can put this permission into roles of their own. Only these permissions can be used in organization-managed roles.")
+    __properties: ClassVar[List[str]] = ["id", "key", "name", "description", "is_organization_role_assignable"]
 
     model_config = ConfigDict(
         populate_by_name=True,
@@ -87,7 +88,8 @@ class Permissions(BaseModel):
             "id": obj.get("id"),
             "key": obj.get("key"),
             "name": obj.get("name"),
-            "description": obj.get("description")
+            "description": obj.get("description"),
+            "is_organization_role_assignable": obj.get("is_organization_role_assignable")
         })
         return _obj
 

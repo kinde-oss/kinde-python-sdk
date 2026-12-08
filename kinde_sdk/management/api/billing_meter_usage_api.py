@@ -17,10 +17,12 @@ from pydantic import validate_call, Field, StrictFloat, StrictStr, StrictInt
 from typing import Any, Dict, List, Optional, Tuple, Union
 from typing_extensions import Annotated
 
-from pydantic import Field
+from pydantic import Field, StrictBool, StrictInt, StrictStr
+from typing import Optional
 from typing_extensions import Annotated
 from kinde_sdk.management.models.create_meter_usage_record_request import CreateMeterUsageRecordRequest
 from kinde_sdk.management.models.create_meter_usage_record_response import CreateMeterUsageRecordResponse
+from kinde_sdk.management.models.get_billing_meter_usage_response import GetBillingMeterUsageResponse
 
 from kinde_sdk.management.api_client import ApiClient, RequestSerialized
 from kinde_sdk.management.api_response import ApiResponse
@@ -59,7 +61,7 @@ class BillingMeterUsageApi:
     ) -> CreateMeterUsageRecordResponse:
         """Create meter usage record
 
-        Create a new meter usage record  <div>   <code>create:meter_usage</code> </div> 
+        Create a new meter usage record against a billing agreement and feature.  Metered one-time features can receive usage after the customer has completed their first purchase of that feature.  `meter_type_code` chooses how this record updates the running total. The caller is responsible for sending the correct type and value. `meter_usage_timestamp` is stored on the record (and, for plan-metered entitlements, sent to the billing provider). It does not choose a billing cycle, does not insert the record in timestamp order, and does not change the running-total arithmetic.  Running-total rules:  - `absolute` (default): replaces the running total with   `meter_value`. - `delta`: adds `meter_value` to the last calculated running   total.  Which running total is updated:  - Plan-metered entitlements, and one-time features that expire   at the end of the current billing cycle: the current   billing cycle total. A new cycle starts at 0. - One-time features that never expire: a lifetime total for   that agreement and feature. Every accepted record updates   it, including records whose `meter_usage_timestamp` is   before the first paid purchase. This total does not reset   when the billing cycle rolls.  The response includes the created record `id` and a grant snapshot (`units_granted`, `current_usage`, and `expiration_policy_code` when the grant is a one-time purchase) so the caller can tell whether usage has exceeded the grant without a follow-up GET. `current_usage` is that grant-relative running total after this record. Grant fields are omitted when there is no current grant. `units_granted` is also omitted when the grant is unlimited; an unlimited one-time grant still returns `expiration_policy_code`.  <div>   <code>create:meter_usage</code> </div> 
 
         :param create_meter_usage_record_request: Meter usage record (required)
         :type create_meter_usage_record_request: CreateMeterUsageRecordRequest
@@ -129,7 +131,7 @@ class BillingMeterUsageApi:
     ) -> ApiResponse[CreateMeterUsageRecordResponse]:
         """Create meter usage record
 
-        Create a new meter usage record  <div>   <code>create:meter_usage</code> </div> 
+        Create a new meter usage record against a billing agreement and feature.  Metered one-time features can receive usage after the customer has completed their first purchase of that feature.  `meter_type_code` chooses how this record updates the running total. The caller is responsible for sending the correct type and value. `meter_usage_timestamp` is stored on the record (and, for plan-metered entitlements, sent to the billing provider). It does not choose a billing cycle, does not insert the record in timestamp order, and does not change the running-total arithmetic.  Running-total rules:  - `absolute` (default): replaces the running total with   `meter_value`. - `delta`: adds `meter_value` to the last calculated running   total.  Which running total is updated:  - Plan-metered entitlements, and one-time features that expire   at the end of the current billing cycle: the current   billing cycle total. A new cycle starts at 0. - One-time features that never expire: a lifetime total for   that agreement and feature. Every accepted record updates   it, including records whose `meter_usage_timestamp` is   before the first paid purchase. This total does not reset   when the billing cycle rolls.  The response includes the created record `id` and a grant snapshot (`units_granted`, `current_usage`, and `expiration_policy_code` when the grant is a one-time purchase) so the caller can tell whether usage has exceeded the grant without a follow-up GET. `current_usage` is that grant-relative running total after this record. Grant fields are omitted when there is no current grant. `units_granted` is also omitted when the grant is unlimited; an unlimited one-time grant still returns `expiration_policy_code`.  <div>   <code>create:meter_usage</code> </div> 
 
         :param create_meter_usage_record_request: Meter usage record (required)
         :type create_meter_usage_record_request: CreateMeterUsageRecordRequest
@@ -199,7 +201,7 @@ class BillingMeterUsageApi:
     ) -> RESTResponseType:
         """Create meter usage record
 
-        Create a new meter usage record  <div>   <code>create:meter_usage</code> </div> 
+        Create a new meter usage record against a billing agreement and feature.  Metered one-time features can receive usage after the customer has completed their first purchase of that feature.  `meter_type_code` chooses how this record updates the running total. The caller is responsible for sending the correct type and value. `meter_usage_timestamp` is stored on the record (and, for plan-metered entitlements, sent to the billing provider). It does not choose a billing cycle, does not insert the record in timestamp order, and does not change the running-total arithmetic.  Running-total rules:  - `absolute` (default): replaces the running total with   `meter_value`. - `delta`: adds `meter_value` to the last calculated running   total.  Which running total is updated:  - Plan-metered entitlements, and one-time features that expire   at the end of the current billing cycle: the current   billing cycle total. A new cycle starts at 0. - One-time features that never expire: a lifetime total for   that agreement and feature. Every accepted record updates   it, including records whose `meter_usage_timestamp` is   before the first paid purchase. This total does not reset   when the billing cycle rolls.  The response includes the created record `id` and a grant snapshot (`units_granted`, `current_usage`, and `expiration_policy_code` when the grant is a one-time purchase) so the caller can tell whether usage has exceeded the grant without a follow-up GET. `current_usage` is that grant-relative running total after this record. Grant fields are omitted when there is no current grant. `units_granted` is also omitted when the grant is unlimited; an unlimited one-time grant still returns `expiration_policy_code`.  <div>   <code>create:meter_usage</code> </div> 
 
         :param create_meter_usage_record_request: Meter usage record (required)
         :type create_meter_usage_record_request: CreateMeterUsageRecordRequest
@@ -307,6 +309,364 @@ class BillingMeterUsageApi:
 
         return self.api_client.param_serialize(
             method='POST',
+            resource_path='/api/v1/billing/meter_usage',
+            path_params=_path_params,
+            query_params=_query_params,
+            header_params=_header_params,
+            body=_body_params,
+            post_params=_form_params,
+            files=_files,
+            auth_settings=_auth_settings,
+            collection_formats=_collection_formats,
+            _host=_host,
+            _request_auth=_request_auth
+        )
+
+
+
+
+    @validate_call
+    def get_billing_meter_usage(
+        self,
+        customer_agreement_id: Annotated[StrictStr, Field(description="The billing agreement to retrieve meter usage for")],
+        feature_code: Annotated[StrictStr, Field(description="The feature code to retrieve meter usage for")],
+        page_size: Annotated[Optional[StrictInt], Field(description="Number of results per page. Defaults to the API page size limit if parameter not sent. Must be between 1 and that limit. ")] = None,
+        starting_after: Annotated[Optional[StrictStr], Field(description="The ID of the meter usage record to start after.")] = None,
+        ending_before: Annotated[Optional[StrictStr], Field(description="The ID of the meter usage record to end before.")] = None,
+        all_cycles: Annotated[Optional[StrictBool], Field(description="When true, include usage records from every billing cycle. Defaults to false (current cycle only). The grant snapshot stays grant-relative and is not the listed page. ")] = None,
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> GetBillingMeterUsageResponse:
+        """Get billing meter usage
+
+        Returns meter usage records for one billing agreement and feature.  By default only records in the customer's current billing cycle are returned. Pass `all_cycles=true` to page every record for that meter.  The response includes the same grant snapshot as POST (`units_granted`, `current_usage`, and `expiration_policy_code` when the grant is a one-time purchase). `current_usage` is the grant-relative running total after every accepted record — not the page sum. For never-expires one-time features that is the lifetime total (ingest-order absolute/delta). For cycle-end one-time features and plan-metered entitlements that is the current billing cycle total. Grant fields are omitted when there is no current grant. `units_granted` is also omitted when the grant is unlimited; an unlimited one-time grant still returns `expiration_policy_code`. `customer_agreement_id` and `feature_code` are on the response, not repeated on each record.  <div>   <code>read:meter_usage</code> </div> 
+
+        :param customer_agreement_id: The billing agreement to retrieve meter usage for (required)
+        :type customer_agreement_id: str
+        :param feature_code: The feature code to retrieve meter usage for (required)
+        :type feature_code: str
+        :param page_size: Number of results per page. Defaults to the API page size limit if parameter not sent. Must be between 1 and that limit. 
+        :type page_size: int
+        :param starting_after: The ID of the meter usage record to start after.
+        :type starting_after: str
+        :param ending_before: The ID of the meter usage record to end before.
+        :type ending_before: str
+        :param all_cycles: When true, include usage records from every billing cycle. Defaults to false (current cycle only). The grant snapshot stays grant-relative and is not the listed page. 
+        :type all_cycles: bool
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._get_billing_meter_usage_serialize(
+            customer_agreement_id=customer_agreement_id,
+            feature_code=feature_code,
+            page_size=page_size,
+            starting_after=starting_after,
+            ending_before=ending_before,
+            all_cycles=all_cycles,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '200': "GetBillingMeterUsageResponse",
+            '400': "ErrorResponse",
+            '403': "ErrorResponse",
+            '429': "ErrorResponse",
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        response_data.read()
+        return self.api_client.response_deserialize(
+            response_data=response_data,
+            response_types_map=_response_types_map,
+        ).data
+
+
+    @validate_call
+    def get_billing_meter_usage_with_http_info(
+        self,
+        customer_agreement_id: Annotated[StrictStr, Field(description="The billing agreement to retrieve meter usage for")],
+        feature_code: Annotated[StrictStr, Field(description="The feature code to retrieve meter usage for")],
+        page_size: Annotated[Optional[StrictInt], Field(description="Number of results per page. Defaults to the API page size limit if parameter not sent. Must be between 1 and that limit. ")] = None,
+        starting_after: Annotated[Optional[StrictStr], Field(description="The ID of the meter usage record to start after.")] = None,
+        ending_before: Annotated[Optional[StrictStr], Field(description="The ID of the meter usage record to end before.")] = None,
+        all_cycles: Annotated[Optional[StrictBool], Field(description="When true, include usage records from every billing cycle. Defaults to false (current cycle only). The grant snapshot stays grant-relative and is not the listed page. ")] = None,
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> ApiResponse[GetBillingMeterUsageResponse]:
+        """Get billing meter usage
+
+        Returns meter usage records for one billing agreement and feature.  By default only records in the customer's current billing cycle are returned. Pass `all_cycles=true` to page every record for that meter.  The response includes the same grant snapshot as POST (`units_granted`, `current_usage`, and `expiration_policy_code` when the grant is a one-time purchase). `current_usage` is the grant-relative running total after every accepted record — not the page sum. For never-expires one-time features that is the lifetime total (ingest-order absolute/delta). For cycle-end one-time features and plan-metered entitlements that is the current billing cycle total. Grant fields are omitted when there is no current grant. `units_granted` is also omitted when the grant is unlimited; an unlimited one-time grant still returns `expiration_policy_code`. `customer_agreement_id` and `feature_code` are on the response, not repeated on each record.  <div>   <code>read:meter_usage</code> </div> 
+
+        :param customer_agreement_id: The billing agreement to retrieve meter usage for (required)
+        :type customer_agreement_id: str
+        :param feature_code: The feature code to retrieve meter usage for (required)
+        :type feature_code: str
+        :param page_size: Number of results per page. Defaults to the API page size limit if parameter not sent. Must be between 1 and that limit. 
+        :type page_size: int
+        :param starting_after: The ID of the meter usage record to start after.
+        :type starting_after: str
+        :param ending_before: The ID of the meter usage record to end before.
+        :type ending_before: str
+        :param all_cycles: When true, include usage records from every billing cycle. Defaults to false (current cycle only). The grant snapshot stays grant-relative and is not the listed page. 
+        :type all_cycles: bool
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._get_billing_meter_usage_serialize(
+            customer_agreement_id=customer_agreement_id,
+            feature_code=feature_code,
+            page_size=page_size,
+            starting_after=starting_after,
+            ending_before=ending_before,
+            all_cycles=all_cycles,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '200': "GetBillingMeterUsageResponse",
+            '400': "ErrorResponse",
+            '403': "ErrorResponse",
+            '429': "ErrorResponse",
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        response_data.read()
+        return self.api_client.response_deserialize(
+            response_data=response_data,
+            response_types_map=_response_types_map,
+        )
+
+
+    @validate_call
+    def get_billing_meter_usage_without_preload_content(
+        self,
+        customer_agreement_id: Annotated[StrictStr, Field(description="The billing agreement to retrieve meter usage for")],
+        feature_code: Annotated[StrictStr, Field(description="The feature code to retrieve meter usage for")],
+        page_size: Annotated[Optional[StrictInt], Field(description="Number of results per page. Defaults to the API page size limit if parameter not sent. Must be between 1 and that limit. ")] = None,
+        starting_after: Annotated[Optional[StrictStr], Field(description="The ID of the meter usage record to start after.")] = None,
+        ending_before: Annotated[Optional[StrictStr], Field(description="The ID of the meter usage record to end before.")] = None,
+        all_cycles: Annotated[Optional[StrictBool], Field(description="When true, include usage records from every billing cycle. Defaults to false (current cycle only). The grant snapshot stays grant-relative and is not the listed page. ")] = None,
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> RESTResponseType:
+        """Get billing meter usage
+
+        Returns meter usage records for one billing agreement and feature.  By default only records in the customer's current billing cycle are returned. Pass `all_cycles=true` to page every record for that meter.  The response includes the same grant snapshot as POST (`units_granted`, `current_usage`, and `expiration_policy_code` when the grant is a one-time purchase). `current_usage` is the grant-relative running total after every accepted record — not the page sum. For never-expires one-time features that is the lifetime total (ingest-order absolute/delta). For cycle-end one-time features and plan-metered entitlements that is the current billing cycle total. Grant fields are omitted when there is no current grant. `units_granted` is also omitted when the grant is unlimited; an unlimited one-time grant still returns `expiration_policy_code`. `customer_agreement_id` and `feature_code` are on the response, not repeated on each record.  <div>   <code>read:meter_usage</code> </div> 
+
+        :param customer_agreement_id: The billing agreement to retrieve meter usage for (required)
+        :type customer_agreement_id: str
+        :param feature_code: The feature code to retrieve meter usage for (required)
+        :type feature_code: str
+        :param page_size: Number of results per page. Defaults to the API page size limit if parameter not sent. Must be between 1 and that limit. 
+        :type page_size: int
+        :param starting_after: The ID of the meter usage record to start after.
+        :type starting_after: str
+        :param ending_before: The ID of the meter usage record to end before.
+        :type ending_before: str
+        :param all_cycles: When true, include usage records from every billing cycle. Defaults to false (current cycle only). The grant snapshot stays grant-relative and is not the listed page. 
+        :type all_cycles: bool
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._get_billing_meter_usage_serialize(
+            customer_agreement_id=customer_agreement_id,
+            feature_code=feature_code,
+            page_size=page_size,
+            starting_after=starting_after,
+            ending_before=ending_before,
+            all_cycles=all_cycles,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '200': "GetBillingMeterUsageResponse",
+            '400': "ErrorResponse",
+            '403': "ErrorResponse",
+            '429': "ErrorResponse",
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        return response_data.response
+
+
+    def _get_billing_meter_usage_serialize(
+        self,
+        customer_agreement_id,
+        feature_code,
+        page_size,
+        starting_after,
+        ending_before,
+        all_cycles,
+        _request_auth,
+        _content_type,
+        _headers,
+        _host_index,
+    ) -> RequestSerialized:
+
+        _host = None
+
+        _collection_formats: Dict[str, str] = {
+        }
+
+        _path_params: Dict[str, str] = {}
+        _query_params: List[Tuple[str, str]] = []
+        _header_params: Dict[str, Optional[str]] = _headers or {}
+        _form_params: List[Tuple[str, str]] = []
+        _files: Dict[
+            str, Union[str, bytes, List[str], List[bytes], List[Tuple[str, bytes]]]
+        ] = {}
+        _body_params: Optional[bytes] = None
+
+        # process the path parameters
+        # process the query parameters
+        if page_size is not None:
+            
+            _query_params.append(('page_size', page_size))
+            
+        if starting_after is not None:
+            
+            _query_params.append(('starting_after', starting_after))
+            
+        if ending_before is not None:
+            
+            _query_params.append(('ending_before', ending_before))
+            
+        if customer_agreement_id is not None:
+            
+            _query_params.append(('customer_agreement_id', customer_agreement_id))
+            
+        if feature_code is not None:
+            
+            _query_params.append(('feature_code', feature_code))
+            
+        if all_cycles is not None:
+            
+            _query_params.append(('all_cycles', all_cycles))
+            
+        # process the header parameters
+        # process the form parameters
+        # process the body parameter
+
+
+        # set the HTTP header `Accept`
+        if 'Accept' not in _header_params:
+            _header_params['Accept'] = self.api_client.select_header_accept(
+                [
+                    'application/json; charset=utf-8', 
+                    'application/json'
+                ]
+            )
+
+
+        # authentication setting
+        _auth_settings: List[str] = [
+            'kindeBearerAuth'
+        ]
+
+        return self.api_client.param_serialize(
+            method='GET',
             resource_path='/api/v1/billing/meter_usage',
             path_params=_path_params,
             query_params=_query_params,

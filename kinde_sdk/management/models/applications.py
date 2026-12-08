@@ -18,7 +18,7 @@ import pprint
 import re  # noqa: F401
 import json
 
-from pydantic import BaseModel, ConfigDict, StrictStr
+from pydantic import BaseModel, ConfigDict, Field, StrictStr
 from typing import Any, ClassVar, Dict, List, Optional
 from typing import Optional, Set
 from typing_extensions import Self
@@ -27,9 +27,9 @@ class Applications(BaseModel):
     """
     Applications
     """ # noqa: E501
-    id: Optional[StrictStr] = None
-    name: Optional[StrictStr] = None
-    type: Optional[StrictStr] = None
+    id: Optional[StrictStr] = Field(default=None, description="The application's ID, which is also its client ID.")
+    name: Optional[StrictStr] = Field(default=None, description="The application's name.")
+    type: Optional[StrictStr] = Field(default=None, description="The display name of the application type. GET /api/v1/applications/{application_id} returns the type's code instead, for example `m2m`.")
     __properties: ClassVar[List[str]] = ["id", "name", "type"]
 
     model_config = ConfigDict(

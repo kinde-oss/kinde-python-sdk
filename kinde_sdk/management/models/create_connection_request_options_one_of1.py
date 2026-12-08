@@ -18,7 +18,7 @@ import pprint
 import re  # noqa: F401
 import json
 
-from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictStr
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictStr, field_validator
 from typing import Any, ClassVar, Dict, List, Optional
 from typing import Optional, Set
 from typing_extensions import Self
@@ -37,11 +37,34 @@ class CreateConnectionRequestOptionsOneOf1(BaseModel):
     is_extended_attributes_required: Optional[StrictBool] = Field(default=None, description="Include additional user profile information.")
     is_auto_join_organization_enabled: Optional[StrictBool] = Field(default=None, description="Users automatically join organization when using this connection.")
     is_create_missing_user: Optional[StrictBool] = Field(default=None, description="Create a user record in Kinde if the user signing in does not exist.")
-    is_force_show_sso_button: Optional[StrictBool] = Field(default=None, description="Force showing the SSO button for this connection.")
+    is_force_show_sso_button: Optional[StrictBool] = Field(default=None, description="Deprecated - Use 'sso_button_display' instead. True maps to \"show\", false maps to \"auto\". Ignored when sso_button_display is also sent.")
+    sso_button_display: Optional[StrictStr] = Field(default=None, description="Controls when the SSO sign-in button is shown for this connection. Replaces is_force_show_sso_button. \"auto\" shows the button unless a home realm domain is set, \"show\" always shows it, \"hide\" never shows it. Takes precedence over is_force_show_sso_button when both are sent.")
     upstream_params: Optional[Dict[str, Any]] = Field(default=None, description="Additional upstream parameters to pass to the identity provider.")
     is_use_custom_domain: Optional[StrictBool] = Field(default=None, description="Use custom domain callback URL.")
-    is_trusted: Optional[StrictBool] = Field(default=None, description="Trust this connection for account merging.")
-    __properties: ClassVar[List[str]] = ["client_id", "client_secret", "home_realm_domains", "entra_id_domain", "is_use_common_endpoint", "is_sync_user_profile_on_login", "is_retrieve_provider_user_groups", "is_extended_attributes_required", "is_auto_join_organization_enabled", "is_create_missing_user", "is_force_show_sso_button", "upstream_params", "is_use_custom_domain", "is_trusted"]
+    is_trusted: Optional[StrictBool] = Field(default=None, description="Deprecated. Use trust_mode instead. true maps to trust_mode trust, false to none. Ignored when trust_mode is also sent. On update, a stored mode is kept unless this flag contradicts it (false clears trust, true sets trust). Echoing false does not clear validate.")
+    trust_mode: Optional[StrictStr] = Field(default=None, description="How email addresses from this connection are trusted for account merging. none never merges on email alone; validate sends a one-time code to the address before it merges with an existing user, and before it creates a new user when is_strict_mode is false; trust merges immediately. On a connection that an organization owns, trust acts as validate, because an admin of that organization can change its identity provider in the self-serve portal.")
+    is_passkey_allowed: Optional[StrictBool] = Field(default=None, description="Allow passkeys for users of this connection. When true, users are offered passkey setup after signing in with this connection (required when the passkey policy is mandatory), and a passkey sign-in is not sent to this connection by home realm for a user who has signed in with this connection before (for a connection an organization owns, also only for its members); anyone else signs in through the connection once. A passkey sign-in does not contact the identity provider, so disabling a user there does not stop it; remove the user's passkeys in Kinde as well. Defaults to false.")
+    __properties: ClassVar[List[str]] = ["client_id", "client_secret", "home_realm_domains", "entra_id_domain", "is_use_common_endpoint", "is_sync_user_profile_on_login", "is_retrieve_provider_user_groups", "is_extended_attributes_required", "is_auto_join_organization_enabled", "is_create_missing_user", "is_force_show_sso_button", "sso_button_display", "upstream_params", "is_use_custom_domain", "is_trusted", "trust_mode", "is_passkey_allowed"]
+
+    @field_validator('sso_button_display')
+    def sso_button_display_validate_enum(cls, value):
+        """Validates the enum"""
+        if value is None:
+            return value
+
+        if value not in set(['auto', 'show', 'hide']):
+            raise ValueError("must be one of enum values ('auto', 'show', 'hide')")
+        return value
+
+    @field_validator('trust_mode')
+    def trust_mode_validate_enum(cls, value):
+        """Validates the enum"""
+        if value is None:
+            return value
+
+        if value not in set(['none', 'validate', 'trust']):
+            raise ValueError("must be one of enum values ('none', 'validate', 'trust')")
+        return value
 
     model_config = ConfigDict(
         populate_by_name=True,
@@ -105,9 +128,12 @@ class CreateConnectionRequestOptionsOneOf1(BaseModel):
             "is_auto_join_organization_enabled": obj.get("is_auto_join_organization_enabled"),
             "is_create_missing_user": obj.get("is_create_missing_user"),
             "is_force_show_sso_button": obj.get("is_force_show_sso_button"),
+            "sso_button_display": obj.get("sso_button_display"),
             "upstream_params": obj.get("upstream_params"),
             "is_use_custom_domain": obj.get("is_use_custom_domain"),
-            "is_trusted": obj.get("is_trusted")
+            "is_trusted": obj.get("is_trusted"),
+            "trust_mode": obj.get("trust_mode"),
+            "is_passkey_allowed": obj.get("is_passkey_allowed")
         })
         return _obj
 

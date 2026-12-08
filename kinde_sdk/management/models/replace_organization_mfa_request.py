@@ -28,8 +28,9 @@ class ReplaceOrganizationMFARequest(BaseModel):
     ReplaceOrganizationMFARequest
     """ # noqa: E501
     enabled_factors: List[StrictStr] = Field(description="The MFA methods to enable.")
-    is_recovery_codes_enabled: Optional[StrictBool] = Field(default=True, description="Determines whether recovery codes are shown to users during MFA setup for this specific organization. This overrides the environment-level setting.")
-    __properties: ClassVar[List[str]] = ["enabled_factors", "is_recovery_codes_enabled"]
+    is_recovery_codes_enabled: Optional[StrictBool] = Field(default=None, description="Determines whether recovery codes are shown to users during MFA setup for this specific organization. This overrides the environment-level setting. Omit the field to keep the current setting. An organization that has never set it uses the environment-level setting.")
+    exempt_enterprise_connections: Optional[List[StrictStr]] = Field(default=None, description="IDs of the enterprise connections whose users are not required to use MFA for this organization. The list replaces the saved exemptions, so include every connection to keep exempt. Send an empty array to remove all exemptions. Omit the field, or send null, to leave the saved exemptions unchanged. Requires the advanced organizations plan entitlement. ")
+    __properties: ClassVar[List[str]] = ["enabled_factors", "is_recovery_codes_enabled", "exempt_enterprise_connections"]
 
     @field_validator('enabled_factors')
     def enabled_factors_validate_enum(cls, value):
@@ -91,7 +92,8 @@ class ReplaceOrganizationMFARequest(BaseModel):
 
         _obj = cls.model_validate({
             "enabled_factors": obj.get("enabled_factors"),
-            "is_recovery_codes_enabled": obj.get("is_recovery_codes_enabled") if obj.get("is_recovery_codes_enabled") is not None else True
+            "is_recovery_codes_enabled": obj.get("is_recovery_codes_enabled"),
+            "exempt_enterprise_connections": obj.get("exempt_enterprise_connections")
         })
         return _obj
 

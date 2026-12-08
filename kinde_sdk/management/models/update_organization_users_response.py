@@ -18,7 +18,7 @@ import pprint
 import re  # noqa: F401
 import json
 
-from pydantic import BaseModel, ConfigDict, StrictStr
+from pydantic import BaseModel, ConfigDict, Field, StrictStr
 from typing import Any, ClassVar, Dict, List, Optional
 from typing import Optional, Set
 from typing_extensions import Self
@@ -32,7 +32,8 @@ class UpdateOrganizationUsersResponse(BaseModel):
     users_added: Optional[List[StrictStr]] = None
     users_updated: Optional[List[StrictStr]] = None
     users_removed: Optional[List[StrictStr]] = None
-    __properties: ClassVar[List[str]] = ["message", "code", "users_added", "users_updated", "users_removed"]
+    users_blocked: Optional[List[StrictStr]] = Field(default=None, description="Users that were not added because directory sync manages them in another organization. A directory-managed user belongs only to the organization their directory owns.")
+    __properties: ClassVar[List[str]] = ["message", "code", "users_added", "users_updated", "users_removed", "users_blocked"]
 
     model_config = ConfigDict(
         populate_by_name=True,
@@ -89,7 +90,8 @@ class UpdateOrganizationUsersResponse(BaseModel):
             "code": obj.get("code"),
             "users_added": obj.get("users_added"),
             "users_updated": obj.get("users_updated"),
-            "users_removed": obj.get("users_removed")
+            "users_removed": obj.get("users_removed"),
+            "users_blocked": obj.get("users_blocked")
         })
         return _obj
 

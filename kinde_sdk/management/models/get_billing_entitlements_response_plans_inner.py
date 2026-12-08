@@ -19,7 +19,7 @@ import re  # noqa: F401
 import json
 
 from datetime import datetime
-from pydantic import BaseModel, ConfigDict, Field, StrictStr
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, StrictStr
 from typing import Any, ClassVar, Dict, List, Optional
 from typing import Optional, Set
 from typing_extensions import Self
@@ -29,8 +29,11 @@ class GetBillingEntitlementsResponsePlansInner(BaseModel):
     GetBillingEntitlementsResponsePlansInner
     """ # noqa: E501
     code: Optional[StrictStr] = Field(default=None, description="The plan code the billing customer is subscribed to")
+    name: Optional[StrictStr] = Field(default=None, description="The published version's name")
+    plan_version: Optional[StrictInt] = Field(default=None, description="Published version number on this agreement. Null when the agreement has no plan version. ")
+    plan_is_latest: Optional[StrictBool] = Field(default=None, description="Whether this agreement is on the latest published version of its plan. Null when the agreement has no plan version. ")
     subscribed_on: Optional[datetime] = None
-    __properties: ClassVar[List[str]] = ["code", "subscribed_on"]
+    __properties: ClassVar[List[str]] = ["code", "name", "plan_version", "plan_is_latest", "subscribed_on"]
 
     model_config = ConfigDict(
         populate_by_name=True,
@@ -71,6 +74,21 @@ class GetBillingEntitlementsResponsePlansInner(BaseModel):
             exclude=excluded_fields,
             exclude_none=True,
         )
+        # set to None if name (nullable) is None
+        # and model_fields_set contains the field
+        if self.name is None and "name" in self.model_fields_set:
+            _dict['name'] = None
+
+        # set to None if plan_version (nullable) is None
+        # and model_fields_set contains the field
+        if self.plan_version is None and "plan_version" in self.model_fields_set:
+            _dict['plan_version'] = None
+
+        # set to None if plan_is_latest (nullable) is None
+        # and model_fields_set contains the field
+        if self.plan_is_latest is None and "plan_is_latest" in self.model_fields_set:
+            _dict['plan_is_latest'] = None
+
         return _dict
 
     @classmethod
@@ -84,6 +102,9 @@ class GetBillingEntitlementsResponsePlansInner(BaseModel):
 
         _obj = cls.model_validate({
             "code": obj.get("code"),
+            "name": obj.get("name"),
+            "plan_version": obj.get("plan_version"),
+            "plan_is_latest": obj.get("plan_is_latest"),
             "subscribed_on": obj.get("subscribed_on")
         })
         return _obj

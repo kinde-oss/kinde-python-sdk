@@ -25,19 +25,27 @@ from kinde_sdk.management.models.add_organization_users_request import AddOrgani
 from kinde_sdk.management.models.add_organization_users_response import AddOrganizationUsersResponse
 from kinde_sdk.management.models.create_organization_invite_request import CreateOrganizationInviteRequest
 from kinde_sdk.management.models.create_organization_invite_response import CreateOrganizationInviteResponse
+from kinde_sdk.management.models.create_organization_permission_request import CreateOrganizationPermissionRequest
 from kinde_sdk.management.models.create_organization_request import CreateOrganizationRequest
 from kinde_sdk.management.models.create_organization_response import CreateOrganizationResponse
+from kinde_sdk.management.models.create_organization_role_request import CreateOrganizationRoleRequest
 from kinde_sdk.management.models.create_organization_user_permission_request import CreateOrganizationUserPermissionRequest
 from kinde_sdk.management.models.create_organization_user_role_request import CreateOrganizationUserRoleRequest
+from kinde_sdk.management.models.create_roles_response import CreateRolesResponse
 from kinde_sdk.management.models.get_connections_response import GetConnectionsResponse
 from kinde_sdk.management.models.get_organization_feature_flags_response import GetOrganizationFeatureFlagsResponse
 from kinde_sdk.management.models.get_organization_invite_response import GetOrganizationInviteResponse
 from kinde_sdk.management.models.get_organization_invites_response import GetOrganizationInvitesResponse
+from kinde_sdk.management.models.get_organization_mfa200_response import GetOrganizationMFA200Response
 from kinde_sdk.management.models.get_organization_passkey200_response import GetOrganizationPasskey200Response
+from kinde_sdk.management.models.get_organization_permission_response import GetOrganizationPermissionResponse
+from kinde_sdk.management.models.get_organization_permissions_response import GetOrganizationPermissionsResponse
 from kinde_sdk.management.models.get_organization_response import GetOrganizationResponse
 from kinde_sdk.management.models.get_organization_role_active_users_count_response import GetOrganizationRoleActiveUsersCountResponse
+from kinde_sdk.management.models.get_organization_role_response import GetOrganizationRoleResponse
 from kinde_sdk.management.models.get_organization_role_users_count_response import GetOrganizationRoleUsersCountResponse
 from kinde_sdk.management.models.get_organization_role_users_response import GetOrganizationRoleUsersResponse
+from kinde_sdk.management.models.get_organization_roles_response import GetOrganizationRolesResponse
 from kinde_sdk.management.models.get_organization_users_response import GetOrganizationUsersResponse
 from kinde_sdk.management.models.get_organizations_response import GetOrganizationsResponse
 from kinde_sdk.management.models.get_organizations_user_permissions_response import GetOrganizationsUserPermissionsResponse
@@ -49,8 +57,10 @@ from kinde_sdk.management.models.replace_organization_mfa_request import Replace
 from kinde_sdk.management.models.success_response import SuccessResponse
 from kinde_sdk.management.models.update_organization_passkey200_response import UpdateOrganizationPasskey200Response
 from kinde_sdk.management.models.update_organization_passkey_request import UpdateOrganizationPasskeyRequest
+from kinde_sdk.management.models.update_organization_permission_request import UpdateOrganizationPermissionRequest
 from kinde_sdk.management.models.update_organization_properties_request import UpdateOrganizationPropertiesRequest
 from kinde_sdk.management.models.update_organization_request import UpdateOrganizationRequest
+from kinde_sdk.management.models.update_organization_role_request import UpdateOrganizationRoleRequest
 from kinde_sdk.management.models.update_organization_sessions_request import UpdateOrganizationSessionsRequest
 from kinde_sdk.management.models.update_organization_users_request import UpdateOrganizationUsersRequest
 from kinde_sdk.management.models.update_organization_users_response import UpdateOrganizationUsersResponse
@@ -721,7 +731,7 @@ class OrganizationsApi:
     ) -> AddOrganizationUsersResponse:
         """Add Organization Users
 
-        Add existing users to an organization.  <div>   <code>create:organization_users</code> </div> 
+        Add existing users to an organization.  Every key in `roles` must be a business-wide role key, or the key of one of this organization's own roles while organization-managed roles are available on the business's plan. Any other key fails the whole request with `INVALID_ROLES` instead of being skipped.  Users cannot be added to organizations that are managed by directory sync (`ORGANIZATION_MANAGED_BY_DIRECTORY_SYNC`); user and role changes for those organizations must be made in the upstream identity provider.  <div>   <code>create:organization_users</code> </div> 
 
         :param org_code: The organization's code. (required)
         :type org_code: str
@@ -795,7 +805,7 @@ class OrganizationsApi:
     ) -> ApiResponse[AddOrganizationUsersResponse]:
         """Add Organization Users
 
-        Add existing users to an organization.  <div>   <code>create:organization_users</code> </div> 
+        Add existing users to an organization.  Every key in `roles` must be a business-wide role key, or the key of one of this organization's own roles while organization-managed roles are available on the business's plan. Any other key fails the whole request with `INVALID_ROLES` instead of being skipped.  Users cannot be added to organizations that are managed by directory sync (`ORGANIZATION_MANAGED_BY_DIRECTORY_SYNC`); user and role changes for those organizations must be made in the upstream identity provider.  <div>   <code>create:organization_users</code> </div> 
 
         :param org_code: The organization's code. (required)
         :type org_code: str
@@ -869,7 +879,7 @@ class OrganizationsApi:
     ) -> RESTResponseType:
         """Add Organization Users
 
-        Add existing users to an organization.  <div>   <code>create:organization_users</code> </div> 
+        Add existing users to an organization.  Every key in `roles` must be a business-wide role key, or the key of one of this organization's own roles while organization-managed roles are available on the business's plan. Any other key fails the whole request with `INVALID_ROLES` instead of being skipped.  Users cannot be added to organizations that are managed by directory sync (`ORGANIZATION_MANAGED_BY_DIRECTORY_SYNC`); user and role changes for those organizations must be made in the upstream identity provider.  <div>   <code>create:organization_users</code> </div> 
 
         :param org_code: The organization's code. (required)
         :type org_code: str
@@ -1018,7 +1028,7 @@ class OrganizationsApi:
     ) -> CreateOrganizationResponse:
         """Create organization
 
-        Create a new organization. To learn more read about [multi tenancy using organizations](https://docs.kinde.com/build/organizations/multi-tenancy-using-organizations/)  <div>   <code>create:organizations</code> </div> 
+        Create a new organization. To learn more read about [multi tenancy using organizations](https://docs.kinde.com/build/organizations/multi-tenancy-using-organizations/)  With `is_create_billing_customer`, the organization also becomes a billing customer. If its plan has charges, the subscription is billed by invoice, and no member is asked for a card when they sign in. For a plan paid by card, create the billing customer on a free plan, then [create a billing agreement](https://docs.kinde.com/kinde-apis/management/#tag/billing-agreements/post/api/v1/billing/agreements/) with the paid plan. See [Assign a plan via the Kinde Management API](https://docs.kinde.com/billing/billing-user-experience/customize-billing-pages/#option-3-assign-a-plan-via-the-kinde-management-api).  <div>   <code>create:organizations</code> </div> 
 
         :param create_organization_request: Organization details. (required)
         :type create_organization_request: CreateOrganizationRequest
@@ -1088,7 +1098,7 @@ class OrganizationsApi:
     ) -> ApiResponse[CreateOrganizationResponse]:
         """Create organization
 
-        Create a new organization. To learn more read about [multi tenancy using organizations](https://docs.kinde.com/build/organizations/multi-tenancy-using-organizations/)  <div>   <code>create:organizations</code> </div> 
+        Create a new organization. To learn more read about [multi tenancy using organizations](https://docs.kinde.com/build/organizations/multi-tenancy-using-organizations/)  With `is_create_billing_customer`, the organization also becomes a billing customer. If its plan has charges, the subscription is billed by invoice, and no member is asked for a card when they sign in. For a plan paid by card, create the billing customer on a free plan, then [create a billing agreement](https://docs.kinde.com/kinde-apis/management/#tag/billing-agreements/post/api/v1/billing/agreements/) with the paid plan. See [Assign a plan via the Kinde Management API](https://docs.kinde.com/billing/billing-user-experience/customize-billing-pages/#option-3-assign-a-plan-via-the-kinde-management-api).  <div>   <code>create:organizations</code> </div> 
 
         :param create_organization_request: Organization details. (required)
         :type create_organization_request: CreateOrganizationRequest
@@ -1158,7 +1168,7 @@ class OrganizationsApi:
     ) -> RESTResponseType:
         """Create organization
 
-        Create a new organization. To learn more read about [multi tenancy using organizations](https://docs.kinde.com/build/organizations/multi-tenancy-using-organizations/)  <div>   <code>create:organizations</code> </div> 
+        Create a new organization. To learn more read about [multi tenancy using organizations](https://docs.kinde.com/build/organizations/multi-tenancy-using-organizations/)  With `is_create_billing_customer`, the organization also becomes a billing customer. If its plan has charges, the subscription is billed by invoice, and no member is asked for a card when they sign in. For a plan paid by card, create the billing customer on a free plan, then [create a billing agreement](https://docs.kinde.com/kinde-apis/management/#tag/billing-agreements/post/api/v1/billing/agreements/) with the paid plan. See [Assign a plan via the Kinde Management API](https://docs.kinde.com/billing/billing-user-experience/customize-billing-pages/#option-3-assign-a-plan-via-the-kinde-management-api).  <div>   <code>create:organizations</code> </div> 
 
         :param create_organization_request: Organization details. (required)
         :type create_organization_request: CreateOrganizationRequest
@@ -1581,6 +1591,604 @@ class OrganizationsApi:
 
 
     @validate_call
+    def create_organization_permission(
+        self,
+        org_code: Annotated[StrictStr, Field(description="The organization's code.")],
+        create_organization_permission_request: Annotated[CreateOrganizationPermissionRequest, Field(description="Permission details.")],
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> SuccessResponse:
+        """Create organization-managed permission
+
+        Define a permission that belongs to an organization. An organization can have up to 100 permissions of its own.  Organization-managed permissions are permissions an organization defines for itself. Only that organization's own roles can hold them, they appear in tokens through those roles, and they are available on the Scale plan alongside organization-managed roles (they use the same scopes). If the business moves off Scale they stay stored but stop appearing in tokens. They are not available on the Kinde business.  <div>   <code>create:organization_roles</code> </div> 
+
+        :param org_code: The organization's code. (required)
+        :type org_code: str
+        :param create_organization_permission_request: Permission details. (required)
+        :type create_organization_permission_request: CreateOrganizationPermissionRequest
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._create_organization_permission_serialize(
+            org_code=org_code,
+            create_organization_permission_request=create_organization_permission_request,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '201': "SuccessResponse",
+            '400': "ErrorResponse",
+            '403': None,
+            '429': None,
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        response_data.read()
+        return self.api_client.response_deserialize(
+            response_data=response_data,
+            response_types_map=_response_types_map,
+        ).data
+
+
+    @validate_call
+    def create_organization_permission_with_http_info(
+        self,
+        org_code: Annotated[StrictStr, Field(description="The organization's code.")],
+        create_organization_permission_request: Annotated[CreateOrganizationPermissionRequest, Field(description="Permission details.")],
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> ApiResponse[SuccessResponse]:
+        """Create organization-managed permission
+
+        Define a permission that belongs to an organization. An organization can have up to 100 permissions of its own.  Organization-managed permissions are permissions an organization defines for itself. Only that organization's own roles can hold them, they appear in tokens through those roles, and they are available on the Scale plan alongside organization-managed roles (they use the same scopes). If the business moves off Scale they stay stored but stop appearing in tokens. They are not available on the Kinde business.  <div>   <code>create:organization_roles</code> </div> 
+
+        :param org_code: The organization's code. (required)
+        :type org_code: str
+        :param create_organization_permission_request: Permission details. (required)
+        :type create_organization_permission_request: CreateOrganizationPermissionRequest
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._create_organization_permission_serialize(
+            org_code=org_code,
+            create_organization_permission_request=create_organization_permission_request,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '201': "SuccessResponse",
+            '400': "ErrorResponse",
+            '403': None,
+            '429': None,
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        response_data.read()
+        return self.api_client.response_deserialize(
+            response_data=response_data,
+            response_types_map=_response_types_map,
+        )
+
+
+    @validate_call
+    def create_organization_permission_without_preload_content(
+        self,
+        org_code: Annotated[StrictStr, Field(description="The organization's code.")],
+        create_organization_permission_request: Annotated[CreateOrganizationPermissionRequest, Field(description="Permission details.")],
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> RESTResponseType:
+        """Create organization-managed permission
+
+        Define a permission that belongs to an organization. An organization can have up to 100 permissions of its own.  Organization-managed permissions are permissions an organization defines for itself. Only that organization's own roles can hold them, they appear in tokens through those roles, and they are available on the Scale plan alongside organization-managed roles (they use the same scopes). If the business moves off Scale they stay stored but stop appearing in tokens. They are not available on the Kinde business.  <div>   <code>create:organization_roles</code> </div> 
+
+        :param org_code: The organization's code. (required)
+        :type org_code: str
+        :param create_organization_permission_request: Permission details. (required)
+        :type create_organization_permission_request: CreateOrganizationPermissionRequest
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._create_organization_permission_serialize(
+            org_code=org_code,
+            create_organization_permission_request=create_organization_permission_request,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '201': "SuccessResponse",
+            '400': "ErrorResponse",
+            '403': None,
+            '429': None,
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        return response_data.response
+
+
+    def _create_organization_permission_serialize(
+        self,
+        org_code,
+        create_organization_permission_request,
+        _request_auth,
+        _content_type,
+        _headers,
+        _host_index,
+    ) -> RequestSerialized:
+
+        _host = None
+
+        _collection_formats: Dict[str, str] = {
+        }
+
+        _path_params: Dict[str, str] = {}
+        _query_params: List[Tuple[str, str]] = []
+        _header_params: Dict[str, Optional[str]] = _headers or {}
+        _form_params: List[Tuple[str, str]] = []
+        _files: Dict[
+            str, Union[str, bytes, List[str], List[bytes], List[Tuple[str, bytes]]]
+        ] = {}
+        _body_params: Optional[bytes] = None
+
+        # process the path parameters
+        if org_code is not None:
+            _path_params['org_code'] = org_code
+        # process the query parameters
+        # process the header parameters
+        # process the form parameters
+        # process the body parameter
+        if create_organization_permission_request is not None:
+            _body_params = create_organization_permission_request
+
+
+        # set the HTTP header `Accept`
+        if 'Accept' not in _header_params:
+            _header_params['Accept'] = self.api_client.select_header_accept(
+                [
+                    'application/json', 
+                    'application/json; charset=utf-8'
+                ]
+            )
+
+        # set the HTTP header `Content-Type`
+        if _content_type:
+            _header_params['Content-Type'] = _content_type
+        else:
+            _default_content_type = (
+                self.api_client.select_header_content_type(
+                    [
+                        'application/json'
+                    ]
+                )
+            )
+            if _default_content_type is not None:
+                _header_params['Content-Type'] = _default_content_type
+
+        # authentication setting
+        _auth_settings: List[str] = [
+            'kindeBearerAuth'
+        ]
+
+        return self.api_client.param_serialize(
+            method='POST',
+            resource_path='/api/v1/organizations/{org_code}/permissions',
+            path_params=_path_params,
+            query_params=_query_params,
+            header_params=_header_params,
+            body=_body_params,
+            post_params=_form_params,
+            files=_files,
+            auth_settings=_auth_settings,
+            collection_formats=_collection_formats,
+            _host=_host,
+            _request_auth=_request_auth
+        )
+
+
+
+
+    @validate_call
+    def create_organization_role(
+        self,
+        org_code: Annotated[StrictStr, Field(description="The organization's code.")],
+        create_organization_role_request: Annotated[CreateOrganizationRoleRequest, Field(description="Role details.")],
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> CreateRolesResponse:
+        """Create organization-managed role
+
+        Create a role that belongs to an organization. An organization can have up to 100 roles of its own.  Organization-managed roles are roles an organization owns. They can only be assigned to members of that organization, they hold only the permissions the business marks as `is_organization_role_assignable`, and they are available on the Scale plan. If the business moves off Scale they stay stored but stop appearing in tokens and permission checks.  <div>   <code>create:organization_roles</code> </div> 
+
+        :param org_code: The organization's code. (required)
+        :type org_code: str
+        :param create_organization_role_request: Role details. (required)
+        :type create_organization_role_request: CreateOrganizationRoleRequest
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._create_organization_role_serialize(
+            org_code=org_code,
+            create_organization_role_request=create_organization_role_request,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '201': "CreateRolesResponse",
+            '400': "ErrorResponse",
+            '403': None,
+            '429': None,
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        response_data.read()
+        return self.api_client.response_deserialize(
+            response_data=response_data,
+            response_types_map=_response_types_map,
+        ).data
+
+
+    @validate_call
+    def create_organization_role_with_http_info(
+        self,
+        org_code: Annotated[StrictStr, Field(description="The organization's code.")],
+        create_organization_role_request: Annotated[CreateOrganizationRoleRequest, Field(description="Role details.")],
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> ApiResponse[CreateRolesResponse]:
+        """Create organization-managed role
+
+        Create a role that belongs to an organization. An organization can have up to 100 roles of its own.  Organization-managed roles are roles an organization owns. They can only be assigned to members of that organization, they hold only the permissions the business marks as `is_organization_role_assignable`, and they are available on the Scale plan. If the business moves off Scale they stay stored but stop appearing in tokens and permission checks.  <div>   <code>create:organization_roles</code> </div> 
+
+        :param org_code: The organization's code. (required)
+        :type org_code: str
+        :param create_organization_role_request: Role details. (required)
+        :type create_organization_role_request: CreateOrganizationRoleRequest
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._create_organization_role_serialize(
+            org_code=org_code,
+            create_organization_role_request=create_organization_role_request,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '201': "CreateRolesResponse",
+            '400': "ErrorResponse",
+            '403': None,
+            '429': None,
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        response_data.read()
+        return self.api_client.response_deserialize(
+            response_data=response_data,
+            response_types_map=_response_types_map,
+        )
+
+
+    @validate_call
+    def create_organization_role_without_preload_content(
+        self,
+        org_code: Annotated[StrictStr, Field(description="The organization's code.")],
+        create_organization_role_request: Annotated[CreateOrganizationRoleRequest, Field(description="Role details.")],
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> RESTResponseType:
+        """Create organization-managed role
+
+        Create a role that belongs to an organization. An organization can have up to 100 roles of its own.  Organization-managed roles are roles an organization owns. They can only be assigned to members of that organization, they hold only the permissions the business marks as `is_organization_role_assignable`, and they are available on the Scale plan. If the business moves off Scale they stay stored but stop appearing in tokens and permission checks.  <div>   <code>create:organization_roles</code> </div> 
+
+        :param org_code: The organization's code. (required)
+        :type org_code: str
+        :param create_organization_role_request: Role details. (required)
+        :type create_organization_role_request: CreateOrganizationRoleRequest
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._create_organization_role_serialize(
+            org_code=org_code,
+            create_organization_role_request=create_organization_role_request,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '201': "CreateRolesResponse",
+            '400': "ErrorResponse",
+            '403': None,
+            '429': None,
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        return response_data.response
+
+
+    def _create_organization_role_serialize(
+        self,
+        org_code,
+        create_organization_role_request,
+        _request_auth,
+        _content_type,
+        _headers,
+        _host_index,
+    ) -> RequestSerialized:
+
+        _host = None
+
+        _collection_formats: Dict[str, str] = {
+        }
+
+        _path_params: Dict[str, str] = {}
+        _query_params: List[Tuple[str, str]] = []
+        _header_params: Dict[str, Optional[str]] = _headers or {}
+        _form_params: List[Tuple[str, str]] = []
+        _files: Dict[
+            str, Union[str, bytes, List[str], List[bytes], List[Tuple[str, bytes]]]
+        ] = {}
+        _body_params: Optional[bytes] = None
+
+        # process the path parameters
+        if org_code is not None:
+            _path_params['org_code'] = org_code
+        # process the query parameters
+        # process the header parameters
+        # process the form parameters
+        # process the body parameter
+        if create_organization_role_request is not None:
+            _body_params = create_organization_role_request
+
+
+        # set the HTTP header `Accept`
+        if 'Accept' not in _header_params:
+            _header_params['Accept'] = self.api_client.select_header_accept(
+                [
+                    'application/json', 
+                    'application/json; charset=utf-8'
+                ]
+            )
+
+        # set the HTTP header `Content-Type`
+        if _content_type:
+            _header_params['Content-Type'] = _content_type
+        else:
+            _default_content_type = (
+                self.api_client.select_header_content_type(
+                    [
+                        'application/json'
+                    ]
+                )
+            )
+            if _default_content_type is not None:
+                _header_params['Content-Type'] = _default_content_type
+
+        # authentication setting
+        _auth_settings: List[str] = [
+            'kindeBearerAuth'
+        ]
+
+        return self.api_client.param_serialize(
+            method='POST',
+            resource_path='/api/v1/organizations/{org_code}/roles',
+            path_params=_path_params,
+            query_params=_query_params,
+            header_params=_header_params,
+            body=_body_params,
+            post_params=_form_params,
+            files=_files,
+            auth_settings=_auth_settings,
+            collection_formats=_collection_formats,
+            _host=_host,
+            _request_auth=_request_auth
+        )
+
+
+
+
+    @validate_call
     def create_organization_user_permission(
         self,
         org_code: Annotated[StrictStr, Field(description="The organization's code.")],
@@ -1912,7 +2520,7 @@ class OrganizationsApi:
     ) -> SuccessResponse:
         """Add Organization User Role
 
-        Add role to an organization user.  <div>   <code>create:organization_user_roles</code> </div> 
+        Add role to an organization user.  Roles cannot be added to users in organizations managed by directory sync (`ORGANIZATION_MANAGED_BY_DIRECTORY_SYNC`); user and role changes for those organizations must be made in the upstream identity provider.  <div>   <code>create:organization_user_roles</code> </div> 
 
         :param org_code: The organization's code. (required)
         :type org_code: str
@@ -1989,7 +2597,7 @@ class OrganizationsApi:
     ) -> ApiResponse[SuccessResponse]:
         """Add Organization User Role
 
-        Add role to an organization user.  <div>   <code>create:organization_user_roles</code> </div> 
+        Add role to an organization user.  Roles cannot be added to users in organizations managed by directory sync (`ORGANIZATION_MANAGED_BY_DIRECTORY_SYNC`); user and role changes for those organizations must be made in the upstream identity provider.  <div>   <code>create:organization_user_roles</code> </div> 
 
         :param org_code: The organization's code. (required)
         :type org_code: str
@@ -2066,7 +2674,7 @@ class OrganizationsApi:
     ) -> RESTResponseType:
         """Add Organization User Role
 
-        Add role to an organization user.  <div>   <code>create:organization_user_roles</code> </div> 
+        Add role to an organization user.  Roles cannot be added to users in organizations managed by directory sync (`ORGANIZATION_MANAGED_BY_DIRECTORY_SYNC`); user and role changes for those organizations must be made in the upstream identity provider.  <div>   <code>create:organization_user_roles</code> </div> 
 
         :param org_code: The organization's code. (required)
         :type org_code: str
@@ -2221,7 +2829,7 @@ class OrganizationsApi:
     ) -> SuccessResponse:
         """Delete Organization
 
-        Delete an organization.  <div>   <code>delete:organizations</code> </div> 
+        Delete an organization.  Deletion is refused when a billing customer linked to the organization has agreements. Billing customers with no agreements are removed with the organization.  <div>   <code>delete:organizations</code> </div> 
 
         :param org_code: The identifier for the organization. (required)
         :type org_code: str
@@ -2292,7 +2900,7 @@ class OrganizationsApi:
     ) -> ApiResponse[SuccessResponse]:
         """Delete Organization
 
-        Delete an organization.  <div>   <code>delete:organizations</code> </div> 
+        Delete an organization.  Deletion is refused when a billing customer linked to the organization has agreements. Billing customers with no agreements are removed with the organization.  <div>   <code>delete:organizations</code> </div> 
 
         :param org_code: The identifier for the organization. (required)
         :type org_code: str
@@ -2363,7 +2971,7 @@ class OrganizationsApi:
     ) -> RESTResponseType:
         """Delete Organization
 
-        Delete an organization.  <div>   <code>delete:organizations</code> </div> 
+        Delete an organization.  Deletion is refused when a billing customer linked to the organization has agreements. Billing customers with no agreements are removed with the organization.  <div>   <code>delete:organizations</code> </div> 
 
         :param org_code: The identifier for the organization. (required)
         :type org_code: str
@@ -3880,6 +4488,578 @@ class OrganizationsApi:
 
 
     @validate_call
+    def delete_organization_permission(
+        self,
+        org_code: Annotated[StrictStr, Field(description="The organization's code.")],
+        permission_id: Annotated[StrictStr, Field(description="The permission's ID.")],
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> SuccessResponse:
+        """Delete organization-managed permission
+
+        Delete a permission the organization owns. The organization's roles that hold it lose it. This works on any plan.  <div>   <code>delete:organization_roles</code> </div> 
+
+        :param org_code: The organization's code. (required)
+        :type org_code: str
+        :param permission_id: The permission's ID. (required)
+        :type permission_id: str
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._delete_organization_permission_serialize(
+            org_code=org_code,
+            permission_id=permission_id,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '200': "SuccessResponse",
+            '400': "ErrorResponse",
+            '403': None,
+            '429': None,
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        response_data.read()
+        return self.api_client.response_deserialize(
+            response_data=response_data,
+            response_types_map=_response_types_map,
+        ).data
+
+
+    @validate_call
+    def delete_organization_permission_with_http_info(
+        self,
+        org_code: Annotated[StrictStr, Field(description="The organization's code.")],
+        permission_id: Annotated[StrictStr, Field(description="The permission's ID.")],
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> ApiResponse[SuccessResponse]:
+        """Delete organization-managed permission
+
+        Delete a permission the organization owns. The organization's roles that hold it lose it. This works on any plan.  <div>   <code>delete:organization_roles</code> </div> 
+
+        :param org_code: The organization's code. (required)
+        :type org_code: str
+        :param permission_id: The permission's ID. (required)
+        :type permission_id: str
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._delete_organization_permission_serialize(
+            org_code=org_code,
+            permission_id=permission_id,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '200': "SuccessResponse",
+            '400': "ErrorResponse",
+            '403': None,
+            '429': None,
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        response_data.read()
+        return self.api_client.response_deserialize(
+            response_data=response_data,
+            response_types_map=_response_types_map,
+        )
+
+
+    @validate_call
+    def delete_organization_permission_without_preload_content(
+        self,
+        org_code: Annotated[StrictStr, Field(description="The organization's code.")],
+        permission_id: Annotated[StrictStr, Field(description="The permission's ID.")],
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> RESTResponseType:
+        """Delete organization-managed permission
+
+        Delete a permission the organization owns. The organization's roles that hold it lose it. This works on any plan.  <div>   <code>delete:organization_roles</code> </div> 
+
+        :param org_code: The organization's code. (required)
+        :type org_code: str
+        :param permission_id: The permission's ID. (required)
+        :type permission_id: str
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._delete_organization_permission_serialize(
+            org_code=org_code,
+            permission_id=permission_id,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '200': "SuccessResponse",
+            '400': "ErrorResponse",
+            '403': None,
+            '429': None,
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        return response_data.response
+
+
+    def _delete_organization_permission_serialize(
+        self,
+        org_code,
+        permission_id,
+        _request_auth,
+        _content_type,
+        _headers,
+        _host_index,
+    ) -> RequestSerialized:
+
+        _host = None
+
+        _collection_formats: Dict[str, str] = {
+        }
+
+        _path_params: Dict[str, str] = {}
+        _query_params: List[Tuple[str, str]] = []
+        _header_params: Dict[str, Optional[str]] = _headers or {}
+        _form_params: List[Tuple[str, str]] = []
+        _files: Dict[
+            str, Union[str, bytes, List[str], List[bytes], List[Tuple[str, bytes]]]
+        ] = {}
+        _body_params: Optional[bytes] = None
+
+        # process the path parameters
+        if org_code is not None:
+            _path_params['org_code'] = org_code
+        if permission_id is not None:
+            _path_params['permission_id'] = permission_id
+        # process the query parameters
+        # process the header parameters
+        # process the form parameters
+        # process the body parameter
+
+
+        # set the HTTP header `Accept`
+        if 'Accept' not in _header_params:
+            _header_params['Accept'] = self.api_client.select_header_accept(
+                [
+                    'application/json', 
+                    'application/json; charset=utf-8'
+                ]
+            )
+
+
+        # authentication setting
+        _auth_settings: List[str] = [
+            'kindeBearerAuth'
+        ]
+
+        return self.api_client.param_serialize(
+            method='DELETE',
+            resource_path='/api/v1/organizations/{org_code}/permissions/{permission_id}',
+            path_params=_path_params,
+            query_params=_query_params,
+            header_params=_header_params,
+            body=_body_params,
+            post_params=_form_params,
+            files=_files,
+            auth_settings=_auth_settings,
+            collection_formats=_collection_formats,
+            _host=_host,
+            _request_auth=_request_auth
+        )
+
+
+
+
+    @validate_call
+    def delete_organization_role(
+        self,
+        org_code: Annotated[StrictStr, Field(description="The organization's code.")],
+        role_id: Annotated[StrictStr, Field(description="The role's ID.")],
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> SuccessResponse:
+        """Delete organization-managed role
+
+        Delete a role the organization owns. Members who hold it lose it. This works on any plan, so roles made while on Scale can be cleaned up after a downgrade.  <div>   <code>delete:organization_roles</code> </div> 
+
+        :param org_code: The organization's code. (required)
+        :type org_code: str
+        :param role_id: The role's ID. (required)
+        :type role_id: str
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._delete_organization_role_serialize(
+            org_code=org_code,
+            role_id=role_id,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '200': "SuccessResponse",
+            '400': "ErrorResponse",
+            '403': None,
+            '429': None,
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        response_data.read()
+        return self.api_client.response_deserialize(
+            response_data=response_data,
+            response_types_map=_response_types_map,
+        ).data
+
+
+    @validate_call
+    def delete_organization_role_with_http_info(
+        self,
+        org_code: Annotated[StrictStr, Field(description="The organization's code.")],
+        role_id: Annotated[StrictStr, Field(description="The role's ID.")],
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> ApiResponse[SuccessResponse]:
+        """Delete organization-managed role
+
+        Delete a role the organization owns. Members who hold it lose it. This works on any plan, so roles made while on Scale can be cleaned up after a downgrade.  <div>   <code>delete:organization_roles</code> </div> 
+
+        :param org_code: The organization's code. (required)
+        :type org_code: str
+        :param role_id: The role's ID. (required)
+        :type role_id: str
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._delete_organization_role_serialize(
+            org_code=org_code,
+            role_id=role_id,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '200': "SuccessResponse",
+            '400': "ErrorResponse",
+            '403': None,
+            '429': None,
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        response_data.read()
+        return self.api_client.response_deserialize(
+            response_data=response_data,
+            response_types_map=_response_types_map,
+        )
+
+
+    @validate_call
+    def delete_organization_role_without_preload_content(
+        self,
+        org_code: Annotated[StrictStr, Field(description="The organization's code.")],
+        role_id: Annotated[StrictStr, Field(description="The role's ID.")],
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> RESTResponseType:
+        """Delete organization-managed role
+
+        Delete a role the organization owns. Members who hold it lose it. This works on any plan, so roles made while on Scale can be cleaned up after a downgrade.  <div>   <code>delete:organization_roles</code> </div> 
+
+        :param org_code: The organization's code. (required)
+        :type org_code: str
+        :param role_id: The role's ID. (required)
+        :type role_id: str
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._delete_organization_role_serialize(
+            org_code=org_code,
+            role_id=role_id,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '200': "SuccessResponse",
+            '400': "ErrorResponse",
+            '403': None,
+            '429': None,
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        return response_data.response
+
+
+    def _delete_organization_role_serialize(
+        self,
+        org_code,
+        role_id,
+        _request_auth,
+        _content_type,
+        _headers,
+        _host_index,
+    ) -> RequestSerialized:
+
+        _host = None
+
+        _collection_formats: Dict[str, str] = {
+        }
+
+        _path_params: Dict[str, str] = {}
+        _query_params: List[Tuple[str, str]] = []
+        _header_params: Dict[str, Optional[str]] = _headers or {}
+        _form_params: List[Tuple[str, str]] = []
+        _files: Dict[
+            str, Union[str, bytes, List[str], List[bytes], List[Tuple[str, bytes]]]
+        ] = {}
+        _body_params: Optional[bytes] = None
+
+        # process the path parameters
+        if org_code is not None:
+            _path_params['org_code'] = org_code
+        if role_id is not None:
+            _path_params['role_id'] = role_id
+        # process the query parameters
+        # process the header parameters
+        # process the form parameters
+        # process the body parameter
+
+
+        # set the HTTP header `Accept`
+        if 'Accept' not in _header_params:
+            _header_params['Accept'] = self.api_client.select_header_accept(
+                [
+                    'application/json', 
+                    'application/json; charset=utf-8'
+                ]
+            )
+
+
+        # authentication setting
+        _auth_settings: List[str] = [
+            'kindeBearerAuth'
+        ]
+
+        return self.api_client.param_serialize(
+            method='DELETE',
+            resource_path='/api/v1/organizations/{org_code}/roles/{role_id}',
+            path_params=_path_params,
+            query_params=_query_params,
+            header_params=_header_params,
+            body=_body_params,
+            post_params=_form_params,
+            files=_files,
+            auth_settings=_auth_settings,
+            collection_formats=_collection_formats,
+            _host=_host,
+            _request_auth=_request_auth
+        )
+
+
+
+
+    @validate_call
     def delete_organization_user_api_scope(
         self,
         org_code: Annotated[StrictStr, Field(description="The identifier for the organization.")],
@@ -4516,7 +5696,7 @@ class OrganizationsApi:
     ) -> SuccessResponse:
         """Delete Organization User Role
 
-        Delete role for an organization user.  <div>   <code>delete:organization_user_roles</code> </div> 
+        Delete role for an organization user.  Roles cannot be removed from users in organizations managed by directory sync (`ORGANIZATION_MANAGED_BY_DIRECTORY_SYNC`); user and role changes for those organizations must be made in the upstream identity provider.  <div>   <code>delete:organization_user_roles</code> </div> 
 
         :param org_code: The organization's code. (required)
         :type org_code: str
@@ -4594,7 +5774,7 @@ class OrganizationsApi:
     ) -> ApiResponse[SuccessResponse]:
         """Delete Organization User Role
 
-        Delete role for an organization user.  <div>   <code>delete:organization_user_roles</code> </div> 
+        Delete role for an organization user.  Roles cannot be removed from users in organizations managed by directory sync (`ORGANIZATION_MANAGED_BY_DIRECTORY_SYNC`); user and role changes for those organizations must be made in the upstream identity provider.  <div>   <code>delete:organization_user_roles</code> </div> 
 
         :param org_code: The organization's code. (required)
         :type org_code: str
@@ -4672,7 +5852,7 @@ class OrganizationsApi:
     ) -> RESTResponseType:
         """Delete Organization User Role
 
-        Delete role for an organization user.  <div>   <code>delete:organization_user_roles</code> </div> 
+        Delete role for an organization user.  Roles cannot be removed from users in organizations managed by directory sync (`ORGANIZATION_MANAGED_BY_DIRECTORY_SYNC`); user and role changes for those organizations must be made in the upstream identity provider.  <div>   <code>delete:organization_user_roles</code> </div> 
 
         :param org_code: The organization's code. (required)
         :type org_code: str
@@ -6843,6 +8023,276 @@ class OrganizationsApi:
 
 
     @validate_call
+    def get_organization_mfa(
+        self,
+        org_code: Annotated[StrictStr, Field(description="The identifier for the organization")],
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> GetOrganizationMFA200Response:
+        """Get Organization MFA Configuration
+
+        Get the MFA configuration for an organization, including the enterprise connections exempt from organization MFA.  <div>   <code>read:organization_mfa</code> </div> 
+
+        :param org_code: The identifier for the organization (required)
+        :type org_code: str
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._get_organization_mfa_serialize(
+            org_code=org_code,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '200': "GetOrganizationMFA200Response",
+            '400': "ErrorResponse",
+            '403': "ErrorResponse",
+            '429': "ErrorResponse",
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        response_data.read()
+        return self.api_client.response_deserialize(
+            response_data=response_data,
+            response_types_map=_response_types_map,
+        ).data
+
+
+    @validate_call
+    def get_organization_mfa_with_http_info(
+        self,
+        org_code: Annotated[StrictStr, Field(description="The identifier for the organization")],
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> ApiResponse[GetOrganizationMFA200Response]:
+        """Get Organization MFA Configuration
+
+        Get the MFA configuration for an organization, including the enterprise connections exempt from organization MFA.  <div>   <code>read:organization_mfa</code> </div> 
+
+        :param org_code: The identifier for the organization (required)
+        :type org_code: str
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._get_organization_mfa_serialize(
+            org_code=org_code,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '200': "GetOrganizationMFA200Response",
+            '400': "ErrorResponse",
+            '403': "ErrorResponse",
+            '429': "ErrorResponse",
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        response_data.read()
+        return self.api_client.response_deserialize(
+            response_data=response_data,
+            response_types_map=_response_types_map,
+        )
+
+
+    @validate_call
+    def get_organization_mfa_without_preload_content(
+        self,
+        org_code: Annotated[StrictStr, Field(description="The identifier for the organization")],
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> RESTResponseType:
+        """Get Organization MFA Configuration
+
+        Get the MFA configuration for an organization, including the enterprise connections exempt from organization MFA.  <div>   <code>read:organization_mfa</code> </div> 
+
+        :param org_code: The identifier for the organization (required)
+        :type org_code: str
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._get_organization_mfa_serialize(
+            org_code=org_code,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '200': "GetOrganizationMFA200Response",
+            '400': "ErrorResponse",
+            '403': "ErrorResponse",
+            '429': "ErrorResponse",
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        return response_data.response
+
+
+    def _get_organization_mfa_serialize(
+        self,
+        org_code,
+        _request_auth,
+        _content_type,
+        _headers,
+        _host_index,
+    ) -> RequestSerialized:
+
+        _host = None
+
+        _collection_formats: Dict[str, str] = {
+        }
+
+        _path_params: Dict[str, str] = {}
+        _query_params: List[Tuple[str, str]] = []
+        _header_params: Dict[str, Optional[str]] = _headers or {}
+        _form_params: List[Tuple[str, str]] = []
+        _files: Dict[
+            str, Union[str, bytes, List[str], List[bytes], List[Tuple[str, bytes]]]
+        ] = {}
+        _body_params: Optional[bytes] = None
+
+        # process the path parameters
+        if org_code is not None:
+            _path_params['org_code'] = org_code
+        # process the query parameters
+        # process the header parameters
+        # process the form parameters
+        # process the body parameter
+
+
+        # set the HTTP header `Accept`
+        if 'Accept' not in _header_params:
+            _header_params['Accept'] = self.api_client.select_header_accept(
+                [
+                    'application/json'
+                ]
+            )
+
+
+        # authentication setting
+        _auth_settings: List[str] = [
+            'kindeBearerAuth'
+        ]
+
+        return self.api_client.param_serialize(
+            method='GET',
+            resource_path='/api/v1/organizations/{org_code}/mfa',
+            path_params=_path_params,
+            query_params=_query_params,
+            header_params=_header_params,
+            body=_body_params,
+            post_params=_form_params,
+            files=_files,
+            auth_settings=_auth_settings,
+            collection_formats=_collection_formats,
+            _host=_host,
+            _request_auth=_request_auth
+        )
+
+
+
+
+    @validate_call
     def get_organization_passkey(
         self,
         org_code: Annotated[StrictStr, Field(description="The organization's code.")],
@@ -7097,6 +8547,614 @@ class OrganizationsApi:
         return self.api_client.param_serialize(
             method='GET',
             resource_path='/api/v1/organizations/{org_code}/passkey',
+            path_params=_path_params,
+            query_params=_query_params,
+            header_params=_header_params,
+            body=_body_params,
+            post_params=_form_params,
+            files=_files,
+            auth_settings=_auth_settings,
+            collection_formats=_collection_formats,
+            _host=_host,
+            _request_auth=_request_auth
+        )
+
+
+
+
+    @validate_call
+    def get_organization_permission(
+        self,
+        org_code: Annotated[StrictStr, Field(description="The organization's code.")],
+        permission_id: Annotated[StrictStr, Field(description="The permission's ID.")],
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> GetOrganizationPermissionResponse:
+        """Get organization-managed permission
+
+        Get a permission the organization owns.  <div>   <code>read:organization_roles</code> </div> 
+
+        :param org_code: The organization's code. (required)
+        :type org_code: str
+        :param permission_id: The permission's ID. (required)
+        :type permission_id: str
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._get_organization_permission_serialize(
+            org_code=org_code,
+            permission_id=permission_id,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '200': "GetOrganizationPermissionResponse",
+            '400': "ErrorResponse",
+            '403': None,
+            '429': None,
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        response_data.read()
+        return self.api_client.response_deserialize(
+            response_data=response_data,
+            response_types_map=_response_types_map,
+        ).data
+
+
+    @validate_call
+    def get_organization_permission_with_http_info(
+        self,
+        org_code: Annotated[StrictStr, Field(description="The organization's code.")],
+        permission_id: Annotated[StrictStr, Field(description="The permission's ID.")],
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> ApiResponse[GetOrganizationPermissionResponse]:
+        """Get organization-managed permission
+
+        Get a permission the organization owns.  <div>   <code>read:organization_roles</code> </div> 
+
+        :param org_code: The organization's code. (required)
+        :type org_code: str
+        :param permission_id: The permission's ID. (required)
+        :type permission_id: str
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._get_organization_permission_serialize(
+            org_code=org_code,
+            permission_id=permission_id,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '200': "GetOrganizationPermissionResponse",
+            '400': "ErrorResponse",
+            '403': None,
+            '429': None,
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        response_data.read()
+        return self.api_client.response_deserialize(
+            response_data=response_data,
+            response_types_map=_response_types_map,
+        )
+
+
+    @validate_call
+    def get_organization_permission_without_preload_content(
+        self,
+        org_code: Annotated[StrictStr, Field(description="The organization's code.")],
+        permission_id: Annotated[StrictStr, Field(description="The permission's ID.")],
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> RESTResponseType:
+        """Get organization-managed permission
+
+        Get a permission the organization owns.  <div>   <code>read:organization_roles</code> </div> 
+
+        :param org_code: The organization's code. (required)
+        :type org_code: str
+        :param permission_id: The permission's ID. (required)
+        :type permission_id: str
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._get_organization_permission_serialize(
+            org_code=org_code,
+            permission_id=permission_id,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '200': "GetOrganizationPermissionResponse",
+            '400': "ErrorResponse",
+            '403': None,
+            '429': None,
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        return response_data.response
+
+
+    def _get_organization_permission_serialize(
+        self,
+        org_code,
+        permission_id,
+        _request_auth,
+        _content_type,
+        _headers,
+        _host_index,
+    ) -> RequestSerialized:
+
+        _host = None
+
+        _collection_formats: Dict[str, str] = {
+        }
+
+        _path_params: Dict[str, str] = {}
+        _query_params: List[Tuple[str, str]] = []
+        _header_params: Dict[str, Optional[str]] = _headers or {}
+        _form_params: List[Tuple[str, str]] = []
+        _files: Dict[
+            str, Union[str, bytes, List[str], List[bytes], List[Tuple[str, bytes]]]
+        ] = {}
+        _body_params: Optional[bytes] = None
+
+        # process the path parameters
+        if org_code is not None:
+            _path_params['org_code'] = org_code
+        if permission_id is not None:
+            _path_params['permission_id'] = permission_id
+        # process the query parameters
+        # process the header parameters
+        # process the form parameters
+        # process the body parameter
+
+
+        # set the HTTP header `Accept`
+        if 'Accept' not in _header_params:
+            _header_params['Accept'] = self.api_client.select_header_accept(
+                [
+                    'application/json', 
+                    'application/json; charset=utf-8'
+                ]
+            )
+
+
+        # authentication setting
+        _auth_settings: List[str] = [
+            'kindeBearerAuth'
+        ]
+
+        return self.api_client.param_serialize(
+            method='GET',
+            resource_path='/api/v1/organizations/{org_code}/permissions/{permission_id}',
+            path_params=_path_params,
+            query_params=_query_params,
+            header_params=_header_params,
+            body=_body_params,
+            post_params=_form_params,
+            files=_files,
+            auth_settings=_auth_settings,
+            collection_formats=_collection_formats,
+            _host=_host,
+            _request_auth=_request_auth
+        )
+
+
+
+
+    @validate_call
+    def get_organization_permissions(
+        self,
+        org_code: Annotated[StrictStr, Field(description="The organization's code.")],
+        sort: Annotated[Optional[StrictStr], Field(description="Field and order to sort the result by. Defaults to key_asc.")] = None,
+        page_size: Annotated[Optional[StrictInt], Field(description="Number of results per page. Defaults to 10, at most 500.")] = None,
+        next_token: Annotated[Optional[StrictStr], Field(description="A string to get the next page of results if there are more results.")] = None,
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> GetOrganizationPermissionsResponse:
+        """List organization-managed permissions
+
+        List the permissions an organization has defined for itself. Business-wide permissions are not included; use the permissions endpoints for those.  Organization-managed permissions are permissions an organization defines for itself. Only that organization's own roles can hold them, they appear in tokens through those roles, and they are available on the Scale plan alongside organization-managed roles (they use the same scopes). If the business moves off Scale they stay stored but stop appearing in tokens. They are not available on the Kinde business.  <div>   <code>read:organization_roles</code> </div> 
+
+        :param org_code: The organization's code. (required)
+        :type org_code: str
+        :param sort: Field and order to sort the result by. Defaults to key_asc.
+        :type sort: str
+        :param page_size: Number of results per page. Defaults to 10, at most 500.
+        :type page_size: int
+        :param next_token: A string to get the next page of results if there are more results.
+        :type next_token: str
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._get_organization_permissions_serialize(
+            org_code=org_code,
+            sort=sort,
+            page_size=page_size,
+            next_token=next_token,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '200': "GetOrganizationPermissionsResponse",
+            '400': "ErrorResponse",
+            '403': None,
+            '429': None,
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        response_data.read()
+        return self.api_client.response_deserialize(
+            response_data=response_data,
+            response_types_map=_response_types_map,
+        ).data
+
+
+    @validate_call
+    def get_organization_permissions_with_http_info(
+        self,
+        org_code: Annotated[StrictStr, Field(description="The organization's code.")],
+        sort: Annotated[Optional[StrictStr], Field(description="Field and order to sort the result by. Defaults to key_asc.")] = None,
+        page_size: Annotated[Optional[StrictInt], Field(description="Number of results per page. Defaults to 10, at most 500.")] = None,
+        next_token: Annotated[Optional[StrictStr], Field(description="A string to get the next page of results if there are more results.")] = None,
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> ApiResponse[GetOrganizationPermissionsResponse]:
+        """List organization-managed permissions
+
+        List the permissions an organization has defined for itself. Business-wide permissions are not included; use the permissions endpoints for those.  Organization-managed permissions are permissions an organization defines for itself. Only that organization's own roles can hold them, they appear in tokens through those roles, and they are available on the Scale plan alongside organization-managed roles (they use the same scopes). If the business moves off Scale they stay stored but stop appearing in tokens. They are not available on the Kinde business.  <div>   <code>read:organization_roles</code> </div> 
+
+        :param org_code: The organization's code. (required)
+        :type org_code: str
+        :param sort: Field and order to sort the result by. Defaults to key_asc.
+        :type sort: str
+        :param page_size: Number of results per page. Defaults to 10, at most 500.
+        :type page_size: int
+        :param next_token: A string to get the next page of results if there are more results.
+        :type next_token: str
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._get_organization_permissions_serialize(
+            org_code=org_code,
+            sort=sort,
+            page_size=page_size,
+            next_token=next_token,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '200': "GetOrganizationPermissionsResponse",
+            '400': "ErrorResponse",
+            '403': None,
+            '429': None,
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        response_data.read()
+        return self.api_client.response_deserialize(
+            response_data=response_data,
+            response_types_map=_response_types_map,
+        )
+
+
+    @validate_call
+    def get_organization_permissions_without_preload_content(
+        self,
+        org_code: Annotated[StrictStr, Field(description="The organization's code.")],
+        sort: Annotated[Optional[StrictStr], Field(description="Field and order to sort the result by. Defaults to key_asc.")] = None,
+        page_size: Annotated[Optional[StrictInt], Field(description="Number of results per page. Defaults to 10, at most 500.")] = None,
+        next_token: Annotated[Optional[StrictStr], Field(description="A string to get the next page of results if there are more results.")] = None,
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> RESTResponseType:
+        """List organization-managed permissions
+
+        List the permissions an organization has defined for itself. Business-wide permissions are not included; use the permissions endpoints for those.  Organization-managed permissions are permissions an organization defines for itself. Only that organization's own roles can hold them, they appear in tokens through those roles, and they are available on the Scale plan alongside organization-managed roles (they use the same scopes). If the business moves off Scale they stay stored but stop appearing in tokens. They are not available on the Kinde business.  <div>   <code>read:organization_roles</code> </div> 
+
+        :param org_code: The organization's code. (required)
+        :type org_code: str
+        :param sort: Field and order to sort the result by. Defaults to key_asc.
+        :type sort: str
+        :param page_size: Number of results per page. Defaults to 10, at most 500.
+        :type page_size: int
+        :param next_token: A string to get the next page of results if there are more results.
+        :type next_token: str
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._get_organization_permissions_serialize(
+            org_code=org_code,
+            sort=sort,
+            page_size=page_size,
+            next_token=next_token,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '200': "GetOrganizationPermissionsResponse",
+            '400': "ErrorResponse",
+            '403': None,
+            '429': None,
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        return response_data.response
+
+
+    def _get_organization_permissions_serialize(
+        self,
+        org_code,
+        sort,
+        page_size,
+        next_token,
+        _request_auth,
+        _content_type,
+        _headers,
+        _host_index,
+    ) -> RequestSerialized:
+
+        _host = None
+
+        _collection_formats: Dict[str, str] = {
+        }
+
+        _path_params: Dict[str, str] = {}
+        _query_params: List[Tuple[str, str]] = []
+        _header_params: Dict[str, Optional[str]] = _headers or {}
+        _form_params: List[Tuple[str, str]] = []
+        _files: Dict[
+            str, Union[str, bytes, List[str], List[bytes], List[Tuple[str, bytes]]]
+        ] = {}
+        _body_params: Optional[bytes] = None
+
+        # process the path parameters
+        if org_code is not None:
+            _path_params['org_code'] = org_code
+        # process the query parameters
+        if sort is not None:
+            
+            _query_params.append(('sort', sort))
+            
+        if page_size is not None:
+            
+            _query_params.append(('page_size', page_size))
+            
+        if next_token is not None:
+            
+            _query_params.append(('next_token', next_token))
+            
+        # process the header parameters
+        # process the form parameters
+        # process the body parameter
+
+
+        # set the HTTP header `Accept`
+        if 'Accept' not in _header_params:
+            _header_params['Accept'] = self.api_client.select_header_accept(
+                [
+                    'application/json', 
+                    'application/json; charset=utf-8'
+                ]
+            )
+
+
+        # authentication setting
+        _auth_settings: List[str] = [
+            'kindeBearerAuth'
+        ]
+
+        return self.api_client.param_serialize(
+            method='GET',
+            resource_path='/api/v1/organizations/{org_code}/permissions',
             path_params=_path_params,
             query_params=_query_params,
             header_params=_header_params,
@@ -7384,11 +9442,297 @@ class OrganizationsApi:
 
 
     @validate_call
+    def get_organization_role(
+        self,
+        org_code: Annotated[StrictStr, Field(description="The organization's code.")],
+        role_id: Annotated[StrictStr, Field(description="The role's ID.")],
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> GetOrganizationRoleResponse:
+        """Get organization-managed role
+
+        Get a role the organization owns, with its permissions.  <div>   <code>read:organization_roles</code> </div> 
+
+        :param org_code: The organization's code. (required)
+        :type org_code: str
+        :param role_id: The role's ID. (required)
+        :type role_id: str
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._get_organization_role_serialize(
+            org_code=org_code,
+            role_id=role_id,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '200': "GetOrganizationRoleResponse",
+            '400': "ErrorResponse",
+            '403': None,
+            '429': None,
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        response_data.read()
+        return self.api_client.response_deserialize(
+            response_data=response_data,
+            response_types_map=_response_types_map,
+        ).data
+
+
+    @validate_call
+    def get_organization_role_with_http_info(
+        self,
+        org_code: Annotated[StrictStr, Field(description="The organization's code.")],
+        role_id: Annotated[StrictStr, Field(description="The role's ID.")],
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> ApiResponse[GetOrganizationRoleResponse]:
+        """Get organization-managed role
+
+        Get a role the organization owns, with its permissions.  <div>   <code>read:organization_roles</code> </div> 
+
+        :param org_code: The organization's code. (required)
+        :type org_code: str
+        :param role_id: The role's ID. (required)
+        :type role_id: str
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._get_organization_role_serialize(
+            org_code=org_code,
+            role_id=role_id,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '200': "GetOrganizationRoleResponse",
+            '400': "ErrorResponse",
+            '403': None,
+            '429': None,
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        response_data.read()
+        return self.api_client.response_deserialize(
+            response_data=response_data,
+            response_types_map=_response_types_map,
+        )
+
+
+    @validate_call
+    def get_organization_role_without_preload_content(
+        self,
+        org_code: Annotated[StrictStr, Field(description="The organization's code.")],
+        role_id: Annotated[StrictStr, Field(description="The role's ID.")],
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> RESTResponseType:
+        """Get organization-managed role
+
+        Get a role the organization owns, with its permissions.  <div>   <code>read:organization_roles</code> </div> 
+
+        :param org_code: The organization's code. (required)
+        :type org_code: str
+        :param role_id: The role's ID. (required)
+        :type role_id: str
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._get_organization_role_serialize(
+            org_code=org_code,
+            role_id=role_id,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '200': "GetOrganizationRoleResponse",
+            '400': "ErrorResponse",
+            '403': None,
+            '429': None,
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        return response_data.response
+
+
+    def _get_organization_role_serialize(
+        self,
+        org_code,
+        role_id,
+        _request_auth,
+        _content_type,
+        _headers,
+        _host_index,
+    ) -> RequestSerialized:
+
+        _host = None
+
+        _collection_formats: Dict[str, str] = {
+        }
+
+        _path_params: Dict[str, str] = {}
+        _query_params: List[Tuple[str, str]] = []
+        _header_params: Dict[str, Optional[str]] = _headers or {}
+        _form_params: List[Tuple[str, str]] = []
+        _files: Dict[
+            str, Union[str, bytes, List[str], List[bytes], List[Tuple[str, bytes]]]
+        ] = {}
+        _body_params: Optional[bytes] = None
+
+        # process the path parameters
+        if org_code is not None:
+            _path_params['org_code'] = org_code
+        if role_id is not None:
+            _path_params['role_id'] = role_id
+        # process the query parameters
+        # process the header parameters
+        # process the form parameters
+        # process the body parameter
+
+
+        # set the HTTP header `Accept`
+        if 'Accept' not in _header_params:
+            _header_params['Accept'] = self.api_client.select_header_accept(
+                [
+                    'application/json', 
+                    'application/json; charset=utf-8'
+                ]
+            )
+
+
+        # authentication setting
+        _auth_settings: List[str] = [
+            'kindeBearerAuth'
+        ]
+
+        return self.api_client.param_serialize(
+            method='GET',
+            resource_path='/api/v1/organizations/{org_code}/roles/{role_id}',
+            path_params=_path_params,
+            query_params=_query_params,
+            header_params=_header_params,
+            body=_body_params,
+            post_params=_form_params,
+            files=_files,
+            auth_settings=_auth_settings,
+            collection_formats=_collection_formats,
+            _host=_host,
+            _request_auth=_request_auth
+        )
+
+
+
+
+    @validate_call
     def get_organization_role_active_users_count(
         self,
         org_code: Annotated[StrictStr, Field(description="The organization's code.")],
         role_id: Annotated[StrictStr, Field(description="The role's public id.")],
-        date_time_from: Annotated[datetime, Field(description="Start of the active period (inclusive), as an ISO 8601 datetime in UTC at second precision. Fractional seconds are accepted but rounded down to the nearest second before validation.")],
+        date_time_from: Annotated[datetime, Field(description="Start of the active period (inclusive), as an ISO 8601 datetime in UTC at second precision. Fractional seconds are accepted but rounded down to the nearest second before validation. Must be within the last 90 days.")],
         date_time_to: Annotated[datetime, Field(description="End of the active period (inclusive), as an ISO 8601 datetime in UTC at second precision. Fractional seconds are accepted but rounded up to the nearest second before validation. The window must not exceed 3 days, so this must be earlier than `date_time_from` plus 3 days.")],
         _request_timeout: Union[
             None,
@@ -7405,13 +9749,13 @@ class OrganizationsApi:
     ) -> GetOrganizationRoleActiveUsersCountResponse:
         """Get organization role active users count
 
-        Get the number of active users that hold a given role within a specific organization.  A user is counted as active if they were issued at least one access token during the requested period, regardless of organization context on the token. Only users who currently hold the role in the organization are included. The count is scoped to the current environment.  Both `date_time_from` and `date_time_to` are required, inclusive, and must be ISO 8601 datetimes in UTC. Provide them at second precision (no fractional seconds). If a value includes fractional seconds, it is normalized before any other processing: `date_time_from` is rounded down and `date_time_to` is rounded up to the nearest second. Window validation, the active-user query, and the echoed response bounds all use those normalized values.  The requested window must not exceed 3 days. Because both bounds are inclusive, this means `date_time_to` must be earlier than `date_time_from` plus 3 days. For example, `2026-07-01T00:00:00Z` to `2026-07-03T23:59:59Z` is a full 3 day window covering the whole of 1, 2 and 3 July. A longer window is rejected with `DATE_TIME_RANGE_TOO_LARGE`.  <div>   <code>read:organization_user_roles</code> </div> 
+        Get the number of active users that hold a given role within a specific organization.  A user is counted as active if they were issued at least one access token during the requested period, regardless of organization context on the token. Only users who currently hold the role in the organization are included. The count is scoped to the current environment.  Both `date_time_from` and `date_time_to` are required, inclusive, and must be ISO 8601 datetimes in UTC. Provide them at second precision (no fractional seconds). If a value includes fractional seconds, it is normalized before any other processing: `date_time_from` is rounded down and `date_time_to` is rounded up to the nearest second. Window validation, the active-user query, and the echoed response bounds all use those normalized values.  The requested window must not exceed 3 days. Because both bounds are inclusive, this means `date_time_to` must be earlier than `date_time_from` plus 3 days. For example, `2026-07-01T00:00:00Z` to `2026-07-03T23:59:59Z` is a full 3 day window covering the whole of 1, 2 and 3 July. A longer window is rejected with `DATE_TIME_RANGE_TOO_LARGE`.  Activity is kept for about 4 months, so `date_time_from` must be within the last 90 days. An older value is rejected with `DATE_TIME_FROM_TOO_OLD`.  <div>   <code>read:organization_user_roles</code> </div> 
 
         :param org_code: The organization's code. (required)
         :type org_code: str
         :param role_id: The role's public id. (required)
         :type role_id: str
-        :param date_time_from: Start of the active period (inclusive), as an ISO 8601 datetime in UTC at second precision. Fractional seconds are accepted but rounded down to the nearest second before validation. (required)
+        :param date_time_from: Start of the active period (inclusive), as an ISO 8601 datetime in UTC at second precision. Fractional seconds are accepted but rounded down to the nearest second before validation. Must be within the last 90 days. (required)
         :type date_time_from: datetime
         :param date_time_to: End of the active period (inclusive), as an ISO 8601 datetime in UTC at second precision. Fractional seconds are accepted but rounded up to the nearest second before validation. The window must not exceed 3 days, so this must be earlier than `date_time_from` plus 3 days. (required)
         :type date_time_to: datetime
@@ -7470,7 +9814,7 @@ class OrganizationsApi:
         self,
         org_code: Annotated[StrictStr, Field(description="The organization's code.")],
         role_id: Annotated[StrictStr, Field(description="The role's public id.")],
-        date_time_from: Annotated[datetime, Field(description="Start of the active period (inclusive), as an ISO 8601 datetime in UTC at second precision. Fractional seconds are accepted but rounded down to the nearest second before validation.")],
+        date_time_from: Annotated[datetime, Field(description="Start of the active period (inclusive), as an ISO 8601 datetime in UTC at second precision. Fractional seconds are accepted but rounded down to the nearest second before validation. Must be within the last 90 days.")],
         date_time_to: Annotated[datetime, Field(description="End of the active period (inclusive), as an ISO 8601 datetime in UTC at second precision. Fractional seconds are accepted but rounded up to the nearest second before validation. The window must not exceed 3 days, so this must be earlier than `date_time_from` plus 3 days.")],
         _request_timeout: Union[
             None,
@@ -7487,13 +9831,13 @@ class OrganizationsApi:
     ) -> ApiResponse[GetOrganizationRoleActiveUsersCountResponse]:
         """Get organization role active users count
 
-        Get the number of active users that hold a given role within a specific organization.  A user is counted as active if they were issued at least one access token during the requested period, regardless of organization context on the token. Only users who currently hold the role in the organization are included. The count is scoped to the current environment.  Both `date_time_from` and `date_time_to` are required, inclusive, and must be ISO 8601 datetimes in UTC. Provide them at second precision (no fractional seconds). If a value includes fractional seconds, it is normalized before any other processing: `date_time_from` is rounded down and `date_time_to` is rounded up to the nearest second. Window validation, the active-user query, and the echoed response bounds all use those normalized values.  The requested window must not exceed 3 days. Because both bounds are inclusive, this means `date_time_to` must be earlier than `date_time_from` plus 3 days. For example, `2026-07-01T00:00:00Z` to `2026-07-03T23:59:59Z` is a full 3 day window covering the whole of 1, 2 and 3 July. A longer window is rejected with `DATE_TIME_RANGE_TOO_LARGE`.  <div>   <code>read:organization_user_roles</code> </div> 
+        Get the number of active users that hold a given role within a specific organization.  A user is counted as active if they were issued at least one access token during the requested period, regardless of organization context on the token. Only users who currently hold the role in the organization are included. The count is scoped to the current environment.  Both `date_time_from` and `date_time_to` are required, inclusive, and must be ISO 8601 datetimes in UTC. Provide them at second precision (no fractional seconds). If a value includes fractional seconds, it is normalized before any other processing: `date_time_from` is rounded down and `date_time_to` is rounded up to the nearest second. Window validation, the active-user query, and the echoed response bounds all use those normalized values.  The requested window must not exceed 3 days. Because both bounds are inclusive, this means `date_time_to` must be earlier than `date_time_from` plus 3 days. For example, `2026-07-01T00:00:00Z` to `2026-07-03T23:59:59Z` is a full 3 day window covering the whole of 1, 2 and 3 July. A longer window is rejected with `DATE_TIME_RANGE_TOO_LARGE`.  Activity is kept for about 4 months, so `date_time_from` must be within the last 90 days. An older value is rejected with `DATE_TIME_FROM_TOO_OLD`.  <div>   <code>read:organization_user_roles</code> </div> 
 
         :param org_code: The organization's code. (required)
         :type org_code: str
         :param role_id: The role's public id. (required)
         :type role_id: str
-        :param date_time_from: Start of the active period (inclusive), as an ISO 8601 datetime in UTC at second precision. Fractional seconds are accepted but rounded down to the nearest second before validation. (required)
+        :param date_time_from: Start of the active period (inclusive), as an ISO 8601 datetime in UTC at second precision. Fractional seconds are accepted but rounded down to the nearest second before validation. Must be within the last 90 days. (required)
         :type date_time_from: datetime
         :param date_time_to: End of the active period (inclusive), as an ISO 8601 datetime in UTC at second precision. Fractional seconds are accepted but rounded up to the nearest second before validation. The window must not exceed 3 days, so this must be earlier than `date_time_from` plus 3 days. (required)
         :type date_time_to: datetime
@@ -7552,7 +9896,7 @@ class OrganizationsApi:
         self,
         org_code: Annotated[StrictStr, Field(description="The organization's code.")],
         role_id: Annotated[StrictStr, Field(description="The role's public id.")],
-        date_time_from: Annotated[datetime, Field(description="Start of the active period (inclusive), as an ISO 8601 datetime in UTC at second precision. Fractional seconds are accepted but rounded down to the nearest second before validation.")],
+        date_time_from: Annotated[datetime, Field(description="Start of the active period (inclusive), as an ISO 8601 datetime in UTC at second precision. Fractional seconds are accepted but rounded down to the nearest second before validation. Must be within the last 90 days.")],
         date_time_to: Annotated[datetime, Field(description="End of the active period (inclusive), as an ISO 8601 datetime in UTC at second precision. Fractional seconds are accepted but rounded up to the nearest second before validation. The window must not exceed 3 days, so this must be earlier than `date_time_from` plus 3 days.")],
         _request_timeout: Union[
             None,
@@ -7569,13 +9913,13 @@ class OrganizationsApi:
     ) -> RESTResponseType:
         """Get organization role active users count
 
-        Get the number of active users that hold a given role within a specific organization.  A user is counted as active if they were issued at least one access token during the requested period, regardless of organization context on the token. Only users who currently hold the role in the organization are included. The count is scoped to the current environment.  Both `date_time_from` and `date_time_to` are required, inclusive, and must be ISO 8601 datetimes in UTC. Provide them at second precision (no fractional seconds). If a value includes fractional seconds, it is normalized before any other processing: `date_time_from` is rounded down and `date_time_to` is rounded up to the nearest second. Window validation, the active-user query, and the echoed response bounds all use those normalized values.  The requested window must not exceed 3 days. Because both bounds are inclusive, this means `date_time_to` must be earlier than `date_time_from` plus 3 days. For example, `2026-07-01T00:00:00Z` to `2026-07-03T23:59:59Z` is a full 3 day window covering the whole of 1, 2 and 3 July. A longer window is rejected with `DATE_TIME_RANGE_TOO_LARGE`.  <div>   <code>read:organization_user_roles</code> </div> 
+        Get the number of active users that hold a given role within a specific organization.  A user is counted as active if they were issued at least one access token during the requested period, regardless of organization context on the token. Only users who currently hold the role in the organization are included. The count is scoped to the current environment.  Both `date_time_from` and `date_time_to` are required, inclusive, and must be ISO 8601 datetimes in UTC. Provide them at second precision (no fractional seconds). If a value includes fractional seconds, it is normalized before any other processing: `date_time_from` is rounded down and `date_time_to` is rounded up to the nearest second. Window validation, the active-user query, and the echoed response bounds all use those normalized values.  The requested window must not exceed 3 days. Because both bounds are inclusive, this means `date_time_to` must be earlier than `date_time_from` plus 3 days. For example, `2026-07-01T00:00:00Z` to `2026-07-03T23:59:59Z` is a full 3 day window covering the whole of 1, 2 and 3 July. A longer window is rejected with `DATE_TIME_RANGE_TOO_LARGE`.  Activity is kept for about 4 months, so `date_time_from` must be within the last 90 days. An older value is rejected with `DATE_TIME_FROM_TOO_OLD`.  <div>   <code>read:organization_user_roles</code> </div> 
 
         :param org_code: The organization's code. (required)
         :type org_code: str
         :param role_id: The role's public id. (required)
         :type role_id: str
-        :param date_time_from: Start of the active period (inclusive), as an ISO 8601 datetime in UTC at second precision. Fractional seconds are accepted but rounded down to the nearest second before validation. (required)
+        :param date_time_from: Start of the active period (inclusive), as an ISO 8601 datetime in UTC at second precision. Fractional seconds are accepted but rounded down to the nearest second before validation. Must be within the last 90 days. (required)
         :type date_time_from: datetime
         :param date_time_to: End of the active period (inclusive), as an ISO 8601 datetime in UTC at second precision. Fractional seconds are accepted but rounded up to the nearest second before validation. The window must not exceed 3 days, so this must be earlier than `date_time_from` plus 3 days. (required)
         :type date_time_to: datetime
@@ -8312,6 +10656,328 @@ class OrganizationsApi:
         return self.api_client.param_serialize(
             method='GET',
             resource_path='/api/v1/organizations/{org_code}/roles/{role_id}/users/count',
+            path_params=_path_params,
+            query_params=_query_params,
+            header_params=_header_params,
+            body=_body_params,
+            post_params=_form_params,
+            files=_files,
+            auth_settings=_auth_settings,
+            collection_formats=_collection_formats,
+            _host=_host,
+            _request_auth=_request_auth
+        )
+
+
+
+
+    @validate_call
+    def get_organization_roles(
+        self,
+        org_code: Annotated[StrictStr, Field(description="The organization's code.")],
+        sort: Annotated[Optional[StrictStr], Field(description="Field and order to sort the result by.")] = None,
+        page_size: Annotated[Optional[StrictInt], Field(description="Number of results per page. Defaults to 10, at most 500.")] = None,
+        next_token: Annotated[Optional[StrictStr], Field(description="A string to get the next page of results if there are more results.")] = None,
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> GetOrganizationRolesResponse:
+        """List organization-managed roles
+
+        List the roles an organization has created for itself. Business-wide roles are not included; use the roles endpoints for those.  Organization-managed roles are roles an organization owns. They can only be assigned to members of that organization, they hold only the permissions the business marks as `is_organization_role_assignable`, and they are available on the Scale plan. If the business moves off Scale they stay stored but stop appearing in tokens and permission checks.  <div>   <code>read:organization_roles</code> </div> 
+
+        :param org_code: The organization's code. (required)
+        :type org_code: str
+        :param sort: Field and order to sort the result by.
+        :type sort: str
+        :param page_size: Number of results per page. Defaults to 10, at most 500.
+        :type page_size: int
+        :param next_token: A string to get the next page of results if there are more results.
+        :type next_token: str
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._get_organization_roles_serialize(
+            org_code=org_code,
+            sort=sort,
+            page_size=page_size,
+            next_token=next_token,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '200': "GetOrganizationRolesResponse",
+            '400': "ErrorResponse",
+            '403': None,
+            '429': None,
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        response_data.read()
+        return self.api_client.response_deserialize(
+            response_data=response_data,
+            response_types_map=_response_types_map,
+        ).data
+
+
+    @validate_call
+    def get_organization_roles_with_http_info(
+        self,
+        org_code: Annotated[StrictStr, Field(description="The organization's code.")],
+        sort: Annotated[Optional[StrictStr], Field(description="Field and order to sort the result by.")] = None,
+        page_size: Annotated[Optional[StrictInt], Field(description="Number of results per page. Defaults to 10, at most 500.")] = None,
+        next_token: Annotated[Optional[StrictStr], Field(description="A string to get the next page of results if there are more results.")] = None,
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> ApiResponse[GetOrganizationRolesResponse]:
+        """List organization-managed roles
+
+        List the roles an organization has created for itself. Business-wide roles are not included; use the roles endpoints for those.  Organization-managed roles are roles an organization owns. They can only be assigned to members of that organization, they hold only the permissions the business marks as `is_organization_role_assignable`, and they are available on the Scale plan. If the business moves off Scale they stay stored but stop appearing in tokens and permission checks.  <div>   <code>read:organization_roles</code> </div> 
+
+        :param org_code: The organization's code. (required)
+        :type org_code: str
+        :param sort: Field and order to sort the result by.
+        :type sort: str
+        :param page_size: Number of results per page. Defaults to 10, at most 500.
+        :type page_size: int
+        :param next_token: A string to get the next page of results if there are more results.
+        :type next_token: str
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._get_organization_roles_serialize(
+            org_code=org_code,
+            sort=sort,
+            page_size=page_size,
+            next_token=next_token,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '200': "GetOrganizationRolesResponse",
+            '400': "ErrorResponse",
+            '403': None,
+            '429': None,
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        response_data.read()
+        return self.api_client.response_deserialize(
+            response_data=response_data,
+            response_types_map=_response_types_map,
+        )
+
+
+    @validate_call
+    def get_organization_roles_without_preload_content(
+        self,
+        org_code: Annotated[StrictStr, Field(description="The organization's code.")],
+        sort: Annotated[Optional[StrictStr], Field(description="Field and order to sort the result by.")] = None,
+        page_size: Annotated[Optional[StrictInt], Field(description="Number of results per page. Defaults to 10, at most 500.")] = None,
+        next_token: Annotated[Optional[StrictStr], Field(description="A string to get the next page of results if there are more results.")] = None,
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> RESTResponseType:
+        """List organization-managed roles
+
+        List the roles an organization has created for itself. Business-wide roles are not included; use the roles endpoints for those.  Organization-managed roles are roles an organization owns. They can only be assigned to members of that organization, they hold only the permissions the business marks as `is_organization_role_assignable`, and they are available on the Scale plan. If the business moves off Scale they stay stored but stop appearing in tokens and permission checks.  <div>   <code>read:organization_roles</code> </div> 
+
+        :param org_code: The organization's code. (required)
+        :type org_code: str
+        :param sort: Field and order to sort the result by.
+        :type sort: str
+        :param page_size: Number of results per page. Defaults to 10, at most 500.
+        :type page_size: int
+        :param next_token: A string to get the next page of results if there are more results.
+        :type next_token: str
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._get_organization_roles_serialize(
+            org_code=org_code,
+            sort=sort,
+            page_size=page_size,
+            next_token=next_token,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '200': "GetOrganizationRolesResponse",
+            '400': "ErrorResponse",
+            '403': None,
+            '429': None,
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        return response_data.response
+
+
+    def _get_organization_roles_serialize(
+        self,
+        org_code,
+        sort,
+        page_size,
+        next_token,
+        _request_auth,
+        _content_type,
+        _headers,
+        _host_index,
+    ) -> RequestSerialized:
+
+        _host = None
+
+        _collection_formats: Dict[str, str] = {
+        }
+
+        _path_params: Dict[str, str] = {}
+        _query_params: List[Tuple[str, str]] = []
+        _header_params: Dict[str, Optional[str]] = _headers or {}
+        _form_params: List[Tuple[str, str]] = []
+        _files: Dict[
+            str, Union[str, bytes, List[str], List[bytes], List[Tuple[str, bytes]]]
+        ] = {}
+        _body_params: Optional[bytes] = None
+
+        # process the path parameters
+        if org_code is not None:
+            _path_params['org_code'] = org_code
+        # process the query parameters
+        if sort is not None:
+            
+            _query_params.append(('sort', sort))
+            
+        if page_size is not None:
+            
+            _query_params.append(('page_size', page_size))
+            
+        if next_token is not None:
+            
+            _query_params.append(('next_token', next_token))
+            
+        # process the header parameters
+        # process the form parameters
+        # process the body parameter
+
+
+        # set the HTTP header `Accept`
+        if 'Accept' not in _header_params:
+            _header_params['Accept'] = self.api_client.select_header_accept(
+                [
+                    'application/json', 
+                    'application/json; charset=utf-8'
+                ]
+            )
+
+
+        # authentication setting
+        _auth_settings: List[str] = [
+            'kindeBearerAuth'
+        ]
+
+        return self.api_client.param_serialize(
+            method='GET',
+            resource_path='/api/v1/organizations/{org_code}/roles',
             path_params=_path_params,
             query_params=_query_params,
             header_params=_header_params,
@@ -10146,7 +12812,7 @@ class OrganizationsApi:
     ) -> SuccessResponse:
         """Remove Organization User
 
-        Remove user from an organization.  <div>   <code>delete:organization_users</code> </div> 
+        Remove user from an organization.  Users cannot be removed from organizations that are managed by directory sync (`ORGANIZATION_MANAGED_BY_DIRECTORY_SYNC`); user and role changes for those organizations must be made in the upstream identity provider.  <div>   <code>delete:organization_users</code> </div> 
 
         :param org_code: The organization's code. (required)
         :type org_code: str
@@ -10220,7 +12886,7 @@ class OrganizationsApi:
     ) -> ApiResponse[SuccessResponse]:
         """Remove Organization User
 
-        Remove user from an organization.  <div>   <code>delete:organization_users</code> </div> 
+        Remove user from an organization.  Users cannot be removed from organizations that are managed by directory sync (`ORGANIZATION_MANAGED_BY_DIRECTORY_SYNC`); user and role changes for those organizations must be made in the upstream identity provider.  <div>   <code>delete:organization_users</code> </div> 
 
         :param org_code: The organization's code. (required)
         :type org_code: str
@@ -10294,7 +12960,7 @@ class OrganizationsApi:
     ) -> RESTResponseType:
         """Remove Organization User
 
-        Remove user from an organization.  <div>   <code>delete:organization_users</code> </div> 
+        Remove user from an organization.  Users cannot be removed from organizations that are managed by directory sync (`ORGANIZATION_MANAGED_BY_DIRECTORY_SYNC`); user and role changes for those organizations must be made in the upstream identity provider.  <div>   <code>delete:organization_users</code> </div> 
 
         :param org_code: The organization's code. (required)
         :type org_code: str
@@ -12218,6 +14884,320 @@ class OrganizationsApi:
 
 
     @validate_call
+    def update_organization_permission(
+        self,
+        org_code: Annotated[StrictStr, Field(description="The organization's code.")],
+        permission_id: Annotated[StrictStr, Field(description="The permission's ID.")],
+        update_organization_permission_request: Annotated[Optional[UpdateOrganizationPermissionRequest], Field(description="Permission details.")] = None,
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> SuccessResponse:
+        """Update organization-managed permission
+
+        Update a permission the organization owns. Fields you leave out are not changed. The key cannot be changed after creation.  <div>   <code>update:organization_roles</code> </div> 
+
+        :param org_code: The organization's code. (required)
+        :type org_code: str
+        :param permission_id: The permission's ID. (required)
+        :type permission_id: str
+        :param update_organization_permission_request: Permission details.
+        :type update_organization_permission_request: UpdateOrganizationPermissionRequest
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._update_organization_permission_serialize(
+            org_code=org_code,
+            permission_id=permission_id,
+            update_organization_permission_request=update_organization_permission_request,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '200': "SuccessResponse",
+            '400': "ErrorResponse",
+            '403': None,
+            '429': None,
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        response_data.read()
+        return self.api_client.response_deserialize(
+            response_data=response_data,
+            response_types_map=_response_types_map,
+        ).data
+
+
+    @validate_call
+    def update_organization_permission_with_http_info(
+        self,
+        org_code: Annotated[StrictStr, Field(description="The organization's code.")],
+        permission_id: Annotated[StrictStr, Field(description="The permission's ID.")],
+        update_organization_permission_request: Annotated[Optional[UpdateOrganizationPermissionRequest], Field(description="Permission details.")] = None,
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> ApiResponse[SuccessResponse]:
+        """Update organization-managed permission
+
+        Update a permission the organization owns. Fields you leave out are not changed. The key cannot be changed after creation.  <div>   <code>update:organization_roles</code> </div> 
+
+        :param org_code: The organization's code. (required)
+        :type org_code: str
+        :param permission_id: The permission's ID. (required)
+        :type permission_id: str
+        :param update_organization_permission_request: Permission details.
+        :type update_organization_permission_request: UpdateOrganizationPermissionRequest
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._update_organization_permission_serialize(
+            org_code=org_code,
+            permission_id=permission_id,
+            update_organization_permission_request=update_organization_permission_request,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '200': "SuccessResponse",
+            '400': "ErrorResponse",
+            '403': None,
+            '429': None,
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        response_data.read()
+        return self.api_client.response_deserialize(
+            response_data=response_data,
+            response_types_map=_response_types_map,
+        )
+
+
+    @validate_call
+    def update_organization_permission_without_preload_content(
+        self,
+        org_code: Annotated[StrictStr, Field(description="The organization's code.")],
+        permission_id: Annotated[StrictStr, Field(description="The permission's ID.")],
+        update_organization_permission_request: Annotated[Optional[UpdateOrganizationPermissionRequest], Field(description="Permission details.")] = None,
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> RESTResponseType:
+        """Update organization-managed permission
+
+        Update a permission the organization owns. Fields you leave out are not changed. The key cannot be changed after creation.  <div>   <code>update:organization_roles</code> </div> 
+
+        :param org_code: The organization's code. (required)
+        :type org_code: str
+        :param permission_id: The permission's ID. (required)
+        :type permission_id: str
+        :param update_organization_permission_request: Permission details.
+        :type update_organization_permission_request: UpdateOrganizationPermissionRequest
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._update_organization_permission_serialize(
+            org_code=org_code,
+            permission_id=permission_id,
+            update_organization_permission_request=update_organization_permission_request,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '200': "SuccessResponse",
+            '400': "ErrorResponse",
+            '403': None,
+            '429': None,
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        return response_data.response
+
+
+    def _update_organization_permission_serialize(
+        self,
+        org_code,
+        permission_id,
+        update_organization_permission_request,
+        _request_auth,
+        _content_type,
+        _headers,
+        _host_index,
+    ) -> RequestSerialized:
+
+        _host = None
+
+        _collection_formats: Dict[str, str] = {
+        }
+
+        _path_params: Dict[str, str] = {}
+        _query_params: List[Tuple[str, str]] = []
+        _header_params: Dict[str, Optional[str]] = _headers or {}
+        _form_params: List[Tuple[str, str]] = []
+        _files: Dict[
+            str, Union[str, bytes, List[str], List[bytes], List[Tuple[str, bytes]]]
+        ] = {}
+        _body_params: Optional[bytes] = None
+
+        # process the path parameters
+        if org_code is not None:
+            _path_params['org_code'] = org_code
+        if permission_id is not None:
+            _path_params['permission_id'] = permission_id
+        # process the query parameters
+        # process the header parameters
+        # process the form parameters
+        # process the body parameter
+        if update_organization_permission_request is not None:
+            _body_params = update_organization_permission_request
+
+
+        # set the HTTP header `Accept`
+        if 'Accept' not in _header_params:
+            _header_params['Accept'] = self.api_client.select_header_accept(
+                [
+                    'application/json', 
+                    'application/json; charset=utf-8'
+                ]
+            )
+
+        # set the HTTP header `Content-Type`
+        if _content_type:
+            _header_params['Content-Type'] = _content_type
+        else:
+            _default_content_type = (
+                self.api_client.select_header_content_type(
+                    [
+                        'application/json'
+                    ]
+                )
+            )
+            if _default_content_type is not None:
+                _header_params['Content-Type'] = _default_content_type
+
+        # authentication setting
+        _auth_settings: List[str] = [
+            'kindeBearerAuth'
+        ]
+
+        return self.api_client.param_serialize(
+            method='PATCH',
+            resource_path='/api/v1/organizations/{org_code}/permissions/{permission_id}',
+            path_params=_path_params,
+            query_params=_query_params,
+            header_params=_header_params,
+            body=_body_params,
+            post_params=_form_params,
+            files=_files,
+            auth_settings=_auth_settings,
+            collection_formats=_collection_formats,
+            _host=_host,
+            _request_auth=_request_auth
+        )
+
+
+
+
+    @validate_call
     def update_organization_properties(
         self,
         org_code: Annotated[StrictStr, Field(description="The identifier for the organization")],
@@ -12521,7 +15501,7 @@ class OrganizationsApi:
         self,
         org_code: Annotated[StrictStr, Field(description="The identifier for the organization")],
         property_key: Annotated[StrictStr, Field(description="The identifier for the property")],
-        value: Annotated[StrictStr, Field(description="The new property value")],
+        value: Annotated[StrictStr, Field(description="The new property value. Send an empty string to unset the property, so it reads back as not set.")],
         _request_timeout: Union[
             None,
             Annotated[StrictFloat, Field(gt=0)],
@@ -12543,7 +15523,7 @@ class OrganizationsApi:
         :type org_code: str
         :param property_key: The identifier for the property (required)
         :type property_key: str
-        :param value: The new property value (required)
+        :param value: The new property value. Send an empty string to unset the property, so it reads back as not set. (required)
         :type value: str
         :param _request_timeout: timeout setting for this request. If one
                                  number provided, it will be total request
@@ -12599,7 +15579,7 @@ class OrganizationsApi:
         self,
         org_code: Annotated[StrictStr, Field(description="The identifier for the organization")],
         property_key: Annotated[StrictStr, Field(description="The identifier for the property")],
-        value: Annotated[StrictStr, Field(description="The new property value")],
+        value: Annotated[StrictStr, Field(description="The new property value. Send an empty string to unset the property, so it reads back as not set.")],
         _request_timeout: Union[
             None,
             Annotated[StrictFloat, Field(gt=0)],
@@ -12621,7 +15601,7 @@ class OrganizationsApi:
         :type org_code: str
         :param property_key: The identifier for the property (required)
         :type property_key: str
-        :param value: The new property value (required)
+        :param value: The new property value. Send an empty string to unset the property, so it reads back as not set. (required)
         :type value: str
         :param _request_timeout: timeout setting for this request. If one
                                  number provided, it will be total request
@@ -12677,7 +15657,7 @@ class OrganizationsApi:
         self,
         org_code: Annotated[StrictStr, Field(description="The identifier for the organization")],
         property_key: Annotated[StrictStr, Field(description="The identifier for the property")],
-        value: Annotated[StrictStr, Field(description="The new property value")],
+        value: Annotated[StrictStr, Field(description="The new property value. Send an empty string to unset the property, so it reads back as not set.")],
         _request_timeout: Union[
             None,
             Annotated[StrictFloat, Field(gt=0)],
@@ -12699,7 +15679,7 @@ class OrganizationsApi:
         :type org_code: str
         :param property_key: The identifier for the property (required)
         :type property_key: str
-        :param value: The new property value (required)
+        :param value: The new property value. Send an empty string to unset the property, so it reads back as not set. (required)
         :type value: str
         :param _request_timeout: timeout setting for this request. If one
                                  number provided, it will be total request
@@ -12804,6 +15784,320 @@ class OrganizationsApi:
         return self.api_client.param_serialize(
             method='PUT',
             resource_path='/api/v1/organizations/{org_code}/properties/{property_key}',
+            path_params=_path_params,
+            query_params=_query_params,
+            header_params=_header_params,
+            body=_body_params,
+            post_params=_form_params,
+            files=_files,
+            auth_settings=_auth_settings,
+            collection_formats=_collection_formats,
+            _host=_host,
+            _request_auth=_request_auth
+        )
+
+
+
+
+    @validate_call
+    def update_organization_role(
+        self,
+        org_code: Annotated[StrictStr, Field(description="The organization's code.")],
+        role_id: Annotated[StrictStr, Field(description="The role's ID.")],
+        update_organization_role_request: Annotated[Optional[UpdateOrganizationRoleRequest], Field(description="Role details.")] = None,
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> SuccessResponse:
+        """Update organization-managed role
+
+        Update a role the organization owns. Fields you leave out are not changed. The key cannot be changed after creation.  <div>   <code>update:organization_roles</code> </div> 
+
+        :param org_code: The organization's code. (required)
+        :type org_code: str
+        :param role_id: The role's ID. (required)
+        :type role_id: str
+        :param update_organization_role_request: Role details.
+        :type update_organization_role_request: UpdateOrganizationRoleRequest
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._update_organization_role_serialize(
+            org_code=org_code,
+            role_id=role_id,
+            update_organization_role_request=update_organization_role_request,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '200': "SuccessResponse",
+            '400': "ErrorResponse",
+            '403': None,
+            '429': None,
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        response_data.read()
+        return self.api_client.response_deserialize(
+            response_data=response_data,
+            response_types_map=_response_types_map,
+        ).data
+
+
+    @validate_call
+    def update_organization_role_with_http_info(
+        self,
+        org_code: Annotated[StrictStr, Field(description="The organization's code.")],
+        role_id: Annotated[StrictStr, Field(description="The role's ID.")],
+        update_organization_role_request: Annotated[Optional[UpdateOrganizationRoleRequest], Field(description="Role details.")] = None,
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> ApiResponse[SuccessResponse]:
+        """Update organization-managed role
+
+        Update a role the organization owns. Fields you leave out are not changed. The key cannot be changed after creation.  <div>   <code>update:organization_roles</code> </div> 
+
+        :param org_code: The organization's code. (required)
+        :type org_code: str
+        :param role_id: The role's ID. (required)
+        :type role_id: str
+        :param update_organization_role_request: Role details.
+        :type update_organization_role_request: UpdateOrganizationRoleRequest
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._update_organization_role_serialize(
+            org_code=org_code,
+            role_id=role_id,
+            update_organization_role_request=update_organization_role_request,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '200': "SuccessResponse",
+            '400': "ErrorResponse",
+            '403': None,
+            '429': None,
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        response_data.read()
+        return self.api_client.response_deserialize(
+            response_data=response_data,
+            response_types_map=_response_types_map,
+        )
+
+
+    @validate_call
+    def update_organization_role_without_preload_content(
+        self,
+        org_code: Annotated[StrictStr, Field(description="The organization's code.")],
+        role_id: Annotated[StrictStr, Field(description="The role's ID.")],
+        update_organization_role_request: Annotated[Optional[UpdateOrganizationRoleRequest], Field(description="Role details.")] = None,
+        _request_timeout: Union[
+            None,
+            Annotated[StrictFloat, Field(gt=0)],
+            Tuple[
+                Annotated[StrictFloat, Field(gt=0)],
+                Annotated[StrictFloat, Field(gt=0)]
+            ]
+        ] = None,
+        _request_auth: Optional[Dict[StrictStr, Any]] = None,
+        _content_type: Optional[StrictStr] = None,
+        _headers: Optional[Dict[StrictStr, Any]] = None,
+        _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
+    ) -> RESTResponseType:
+        """Update organization-managed role
+
+        Update a role the organization owns. Fields you leave out are not changed. The key cannot be changed after creation.  <div>   <code>update:organization_roles</code> </div> 
+
+        :param org_code: The organization's code. (required)
+        :type org_code: str
+        :param role_id: The role's ID. (required)
+        :type role_id: str
+        :param update_organization_role_request: Role details.
+        :type update_organization_role_request: UpdateOrganizationRoleRequest
+        :param _request_timeout: timeout setting for this request. If one
+                                 number provided, it will be total request
+                                 timeout. It can also be a pair (tuple) of
+                                 (connection, read) timeouts.
+        :type _request_timeout: int, tuple(int, int), optional
+        :param _request_auth: set to override the auth_settings for an a single
+                              request; this effectively ignores the
+                              authentication in the spec for a single request.
+        :type _request_auth: dict, optional
+        :param _content_type: force content-type for the request.
+        :type _content_type: str, Optional
+        :param _headers: set to override the headers for a single
+                         request; this effectively ignores the headers
+                         in the spec for a single request.
+        :type _headers: dict, optional
+        :param _host_index: set to override the host_index for a single
+                            request; this effectively ignores the host_index
+                            in the spec for a single request.
+        :type _host_index: int, optional
+        :return: Returns the result object.
+        """ # noqa: E501
+
+        _param = self._update_organization_role_serialize(
+            org_code=org_code,
+            role_id=role_id,
+            update_organization_role_request=update_organization_role_request,
+            _request_auth=_request_auth,
+            _content_type=_content_type,
+            _headers=_headers,
+            _host_index=_host_index
+        )
+
+        _response_types_map: Dict[str, Optional[str]] = {
+            '200': "SuccessResponse",
+            '400': "ErrorResponse",
+            '403': None,
+            '429': None,
+        }
+        response_data = self.api_client.call_api(
+            *_param,
+            _request_timeout=_request_timeout
+        )
+        return response_data.response
+
+
+    def _update_organization_role_serialize(
+        self,
+        org_code,
+        role_id,
+        update_organization_role_request,
+        _request_auth,
+        _content_type,
+        _headers,
+        _host_index,
+    ) -> RequestSerialized:
+
+        _host = None
+
+        _collection_formats: Dict[str, str] = {
+        }
+
+        _path_params: Dict[str, str] = {}
+        _query_params: List[Tuple[str, str]] = []
+        _header_params: Dict[str, Optional[str]] = _headers or {}
+        _form_params: List[Tuple[str, str]] = []
+        _files: Dict[
+            str, Union[str, bytes, List[str], List[bytes], List[Tuple[str, bytes]]]
+        ] = {}
+        _body_params: Optional[bytes] = None
+
+        # process the path parameters
+        if org_code is not None:
+            _path_params['org_code'] = org_code
+        if role_id is not None:
+            _path_params['role_id'] = role_id
+        # process the query parameters
+        # process the header parameters
+        # process the form parameters
+        # process the body parameter
+        if update_organization_role_request is not None:
+            _body_params = update_organization_role_request
+
+
+        # set the HTTP header `Accept`
+        if 'Accept' not in _header_params:
+            _header_params['Accept'] = self.api_client.select_header_accept(
+                [
+                    'application/json', 
+                    'application/json; charset=utf-8'
+                ]
+            )
+
+        # set the HTTP header `Content-Type`
+        if _content_type:
+            _header_params['Content-Type'] = _content_type
+        else:
+            _default_content_type = (
+                self.api_client.select_header_content_type(
+                    [
+                        'application/json'
+                    ]
+                )
+            )
+            if _default_content_type is not None:
+                _header_params['Content-Type'] = _default_content_type
+
+        # authentication setting
+        _auth_settings: List[str] = [
+            'kindeBearerAuth'
+        ]
+
+        return self.api_client.param_serialize(
+            method='PATCH',
+            resource_path='/api/v1/organizations/{org_code}/roles/{role_id}',
             path_params=_path_params,
             query_params=_query_params,
             header_params=_header_params,
@@ -13137,7 +16431,7 @@ class OrganizationsApi:
     ) -> UpdateOrganizationUsersResponse:
         """Update Organization Users
 
-        Update users that belong to an organization.  <div>   <code>update:organization_users</code> </div> 
+        Update users that belong to an organization.  `roles` replaces the user's roles. Every key in it must be a business-wide role key, or the key of one of this organization's own roles while organization-managed roles are available on the business's plan. Any other key fails the whole request with `INVALID_ROLES` instead of being skipped. Below that plan the user's organization-managed role assignments are kept but not issued in tokens; they cannot be named in `roles` until the plan is upgraded, and replacing `roles` does not remove them.  Users in organizations managed by directory sync cannot be updated (`ORGANIZATION_MANAGED_BY_DIRECTORY_SYNC`); user and role changes for those organizations must be made in the upstream identity provider.  <div>   <code>update:organization_users</code> </div> 
 
         :param org_code: The organization's code. (required)
         :type org_code: str
@@ -13211,7 +16505,7 @@ class OrganizationsApi:
     ) -> ApiResponse[UpdateOrganizationUsersResponse]:
         """Update Organization Users
 
-        Update users that belong to an organization.  <div>   <code>update:organization_users</code> </div> 
+        Update users that belong to an organization.  `roles` replaces the user's roles. Every key in it must be a business-wide role key, or the key of one of this organization's own roles while organization-managed roles are available on the business's plan. Any other key fails the whole request with `INVALID_ROLES` instead of being skipped. Below that plan the user's organization-managed role assignments are kept but not issued in tokens; they cannot be named in `roles` until the plan is upgraded, and replacing `roles` does not remove them.  Users in organizations managed by directory sync cannot be updated (`ORGANIZATION_MANAGED_BY_DIRECTORY_SYNC`); user and role changes for those organizations must be made in the upstream identity provider.  <div>   <code>update:organization_users</code> </div> 
 
         :param org_code: The organization's code. (required)
         :type org_code: str
@@ -13285,7 +16579,7 @@ class OrganizationsApi:
     ) -> RESTResponseType:
         """Update Organization Users
 
-        Update users that belong to an organization.  <div>   <code>update:organization_users</code> </div> 
+        Update users that belong to an organization.  `roles` replaces the user's roles. Every key in it must be a business-wide role key, or the key of one of this organization's own roles while organization-managed roles are available on the business's plan. Any other key fails the whole request with `INVALID_ROLES` instead of being skipped. Below that plan the user's organization-managed role assignments are kept but not issued in tokens; they cannot be named in `roles` until the plan is upgraded, and replacing `roles` does not remove them.  Users in organizations managed by directory sync cannot be updated (`ORGANIZATION_MANAGED_BY_DIRECTORY_SYNC`); user and role changes for those organizations must be made in the upstream identity provider.  <div>   <code>update:organization_users</code> </div> 
 
         :param org_code: The organization's code. (required)
         :type org_code: str

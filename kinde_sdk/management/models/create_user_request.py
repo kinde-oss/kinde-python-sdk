@@ -30,7 +30,7 @@ class CreateUserRequest(BaseModel):
     CreateUserRequest
     """ # noqa: E501
     profile: Optional[CreateUserRequestProfile] = None
-    organization_code: Optional[StrictStr] = Field(default=None, description="The unique code associated with the organization you want the user to join.")
+    organization_code: Optional[StrictStr] = Field(default=None, description="The unique code associated with the organization you want the user to join. If omitted, the user is added to the default registration organization when that setting is enabled.")
     provided_id: Optional[StrictStr] = Field(default=None, description="An external id to reference the user.")
     identities: Optional[List[CreateUserRequestIdentitiesInner]] = Field(default=None, description="Array of identities to assign to the created user")
     __properties: ClassVar[List[str]] = ["profile", "organization_code", "provided_id", "identities"]

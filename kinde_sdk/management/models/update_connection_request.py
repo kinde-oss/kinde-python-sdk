@@ -31,8 +31,9 @@ class UpdateConnectionRequest(BaseModel):
     name: Optional[StrictStr] = Field(default=None, description="The internal name of the connection.")
     display_name: Optional[StrictStr] = Field(default=None, description="The public facing name of the connection.")
     enabled_applications: Optional[List[StrictStr]] = Field(default=None, description="Client IDs of applications in which this connection is to be enabled.")
+    organization_code: Optional[StrictStr] = Field(default=None, description="Enterprise connections only - the code for the organization that manages this connection. Omit to leave ownership unchanged, or send an empty string to clear it.")
     options: Optional[UpdateConnectionRequestOptions] = None
-    __properties: ClassVar[List[str]] = ["name", "display_name", "enabled_applications", "options"]
+    __properties: ClassVar[List[str]] = ["name", "display_name", "enabled_applications", "organization_code", "options"]
 
     model_config = ConfigDict(
         populate_by_name=True,
@@ -76,6 +77,11 @@ class UpdateConnectionRequest(BaseModel):
         # override the default output from pydantic by calling `to_dict()` of options
         if self.options:
             _dict['options'] = self.options.to_dict()
+        # set to None if organization_code (nullable) is None
+        # and model_fields_set contains the field
+        if self.organization_code is None and "organization_code" in self.model_fields_set:
+            _dict['organization_code'] = None
+
         return _dict
 
     @classmethod
@@ -91,6 +97,7 @@ class UpdateConnectionRequest(BaseModel):
             "name": obj.get("name"),
             "display_name": obj.get("display_name"),
             "enabled_applications": obj.get("enabled_applications"),
+            "organization_code": obj.get("organization_code"),
             "options": UpdateConnectionRequestOptions.from_dict(obj["options"]) if obj.get("options") is not None else None
         })
         return _obj

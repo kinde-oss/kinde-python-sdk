@@ -39,8 +39,8 @@ class CreatePropertyRequest(BaseModel):
     @field_validator('type')
     def type_validate_enum(cls, value):
         """Validates the enum"""
-        if value not in set(['single_line_text', 'multi_line_text']):
-            raise ValueError("must be one of enum values ('single_line_text', 'multi_line_text')")
+        if value not in set(['single_line_text', 'multi_line_text', 'boolean']):
+            raise ValueError("must be one of enum values ('single_line_text', 'multi_line_text', 'boolean')")
         return value
 
     @field_validator('context')

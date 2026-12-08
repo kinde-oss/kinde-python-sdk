@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.5.0] - 2026-12-08
+
+### Breaking
+- **Management client**: Regenerated from the latest OpenAPI spec. Three typed models changed in
+  ways that can break existing code:
+  - `CreateMeterUsageRecordRequest.meter_value` is now an integer, not a string. Pass `10`, not `"10"`.
+  - `Directory.secret_token` is removed. The secret is returned only when a directory is created
+    (`DirectoryWithSecretToken`) or by the new `directories_api.rotate_directory_secret()`.
+  - The `ReplaceConnectionRequestOptionsOneOf*` classes are renumbered: `OneOf` is now Social (was
+    Azure AD), `OneOf1` is Azure AD (was SAML), `OneOf2` is SAML, and `OneOf3` is new (OpenID Connect).
+
 ### Added
 - **Step-up authentication (RFC 9470)**: `LoginOptions.ACR_VALUES` and `LoginOptions.MAX_AGE` on
   `login()` and `register()`; `step_up()`, `get_authentication_context()`,
@@ -14,6 +25,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `SmartOAuth`; `UnmetAuthenticationRequirementsError` and `LoginRequiredError`, raised by
   `handle_redirect()` and by the Flask and FastAPI `/callback` routes after `state` is validated.
   Opt-in: existing login URLs are unchanged. See "Step-up authentication" in the README.
+- **Management client**: New endpoints for organization roles and permissions, application native
+  apps, environment policies, API application scopes, identities, billing meter usage, and deleting
+  or reverting the cancellation of billing agreements; a new `billing_one_time_purchases_api`; and
+  new enum values `dcr_application`, `oidc:custom` and `boolean`.
 
 ### Security
 - **Secrets in session storage**: `client_secret` is no longer written to session storage

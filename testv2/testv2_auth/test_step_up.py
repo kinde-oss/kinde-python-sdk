@@ -108,8 +108,26 @@ async def sign_in(client, http, response=None, user_id=USER_ID):
     )
 
 
+def pending_logins():
+    """The standalone sign-ins in progress, as stored (one record per state)."""
+    return [
+        value
+        for key, value in StorageManager()._storage._storage.items()
+        if key.startswith("user:pending:")
+    ]
+
+
+def pending_login():
+    """The only sign-in in progress."""
+    (login,) = pending_logins()
+    return login
+
+
 def stored_state():
-    return StorageManager().get("user:state")
+    """The state of the only sign-in in progress, or None if there is none."""
+    logins = pending_logins()
+    assert len(logins) <= 1
+    return {"value": logins[0]["state"]} if logins else None
 
 
 def jwt_encode(claims):
@@ -269,9 +287,9 @@ class TestStepUp:
         assert "prompt" not in params
         # The SDK's usual state, nonce and PKCE handling is reused
         assert params["state"] == stored_state()["value"]
-        assert params["nonce"] == StorageManager().get("user:nonce")["value"]
+        assert params["nonce"] == pending_login()["nonce"]
         assert params["code_challenge"] and params["code_challenge_method"] == "S256"
-        assert StorageManager().get("user:code_verifier")["value"]
+        assert pending_login()["code_verifier"]
         assert params["supports_reauth"] == "true"
 
     async def test_step_up_with_acr_only_or_max_age_only(self, oauth):
@@ -516,6 +534,20 @@ class TestCallbackErrors:
         # The genuine request is still pending
         assert stored_state() is not None
 
+    async def test_error_is_reported_for_its_own_request_when_sign_ins_overlap(self, oauth):
+        step_up_state = query(await oauth.step_up(acr="mfa"))["state"]
+        # Another user starts a sign-in on the same standalone client meanwhile
+        other_state = query(await oauth.login())["state"]
+
+        with pytest.raises(UnmetAuthenticationRequirementsError) as raised:
+            await oauth.handle_redirect(
+                None, None, step_up_state, error="unmet_authentication_requirements"
+            )
+
+        assert raised.value.acr_values == "mfa"
+        # The other sign-in is untouched
+        assert [login["state"] for login in pending_logins()] == [other_state]
+
     async def test_error_without_a_pending_request_fails_state_validation(self, oauth):
         with pytest.raises(KindeLoginException, match="Invalid state"):
             await oauth.handle_redirect(
@@ -530,8 +562,7 @@ class TestCallbackErrors:
             )
 
         # The request is finished: nothing is left to resume or retry
-        for key in ("user:state", "user:nonce", "user:code_verifier", "user:step_up"):
-            assert StorageManager().get(key) is None
+        assert pending_logins() == []
         with pytest.raises(KindeLoginException, match="Invalid state"):
             await oauth.handle_redirect(
                 None, None, state, error="unmet_authentication_requirements"
@@ -590,7 +621,7 @@ class TestSessionUpdate:
             "amr": ["pwd", "totp"],
             "auth_time": 2000,
         }
-        assert StorageManager().get("user:step_up") is None
+        assert pending_logins() == []
         # The stored session matches what is in memory
         assert (
             StorageManager().get(USER_ID)["tokens"]["refresh_token"]
@@ -764,8 +795,7 @@ class TestIdTokenValidation:
         # its state and nonce were both consumed by the first callback
         with pytest.raises(KindeLoginException, match="state"):
             await complete_callback(oauth, http, url, token_response("second"))
-        assert StorageManager().get("user:state") is None
-        assert StorageManager().get("user:nonce") is None
+        assert pending_logins() == []
 
     async def test_response_without_an_id_token_is_rejected(self, oauth, http):
         response = token_response(

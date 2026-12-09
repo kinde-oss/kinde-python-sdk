@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **Standalone sign-ins that overlap**: without a framework integration, the `state`, `nonce` and
+  PKCE verifier of a sign-in in progress were stored under fixed keys shared by every user, so a
+  second `login()` before the first callback made one or both fail ("Invalid state parameter", or
+  a rejected code exchange). Each standalone sign-in is now stored under its own state and expires
+  after an hour. Flask and FastAPI are unchanged: there the values live in each browser's session.
+- **Management API token errors**: a failed token or introspection request raised a bare
+  `Exception`. It now raises `kinde_sdk.management.exceptions.ApiException` (or its
+  `UnauthorizedException`, `BadRequestException`, `ForbiddenException` or `ServiceException`
+  subclass, by HTTP status; `status` is `0` for a timeout or connection error), so the same
+  `except ApiException` covers credentials and API calls. `except Exception` still catches it.
+- **SmartOAuth**: the warning for a sync method called from async code suggested
+  `<method>_async`, which exists only for `get_user_info`. Other methods now get advice that works.
+
 ## [2.5.0] - 2026-12-08
 
 ### Breaking

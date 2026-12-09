@@ -22,7 +22,7 @@ import jwt
 import pytest
 
 from kinde_sdk.auth.api_options import ApiOptions
-from kinde_sdk.auth.oauth import OAuth
+from kinde_sdk.auth.oauth import OAuth, pending_login_key
 from kinde_sdk.auth.token_manager import TokenManager
 from kinde_sdk.core.exceptions import KindeTokenException
 from kinde_sdk.core.framework.framework_factory import FrameworkFactory
@@ -151,7 +151,7 @@ class TestStandaloneFlowLogs:
         oauth = OAuth(client_id=CLIENT_ID, client_secret=CLIENT_SECRET, redirect_uri=REDIRECT_URI, host=HOST)
 
         q = _query(asyncio.run(oauth.login()))
-        verifier = StorageManager().get("user:code_verifier")["value"]
+        verifier = StorageManager().get(pending_login_key(q["state"]))["code_verifier"]
         first = Tokens(q["nonce"], "1")
         second = Tokens(q["nonce"], "2")
         # Expired right away, so the next access goes through the refresh path

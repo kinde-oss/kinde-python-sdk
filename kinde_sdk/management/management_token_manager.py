@@ -11,6 +11,36 @@ from typing import Any, Dict, Optional
 import importlib.metadata
 import sys
 
+from kinde_sdk.management.exceptions import (
+    ApiException,
+    BadRequestException,
+    ForbiddenException,
+    ServiceException,
+    UnauthorizedException,
+)
+
+
+def _token_request_error(message: str, error: Optional[Exception] = None) -> ApiException:
+    """
+    The exception for a failed request to Kinde's token or introspection
+    endpoint: the same classes the Management API client raises, so one
+    ``except ApiException`` covers both. ``status`` is the HTTP status, or 0
+    when there was no response (a timeout or a connection error).
+    """
+    response = getattr(error, "response", None)
+    status = getattr(response, "status_code", None) or 0
+    if status == 400:
+        error_class = BadRequestException
+    elif status == 401:
+        error_class = UnauthorizedException
+    elif status == 403:
+        error_class = ForbiddenException
+    elif 500 <= status <= 599:
+        error_class = ServiceException
+    else:
+        error_class = ApiException
+    return error_class(status=status, reason=message)
+
 class SDKTracker:
     """Handles SDK tracking header generation for Kinde Python SDK."""
     
@@ -265,9 +295,11 @@ class ManagementTokenManager:
             return self.tokens["access_token"]
             
         except requests.exceptions.Timeout:
-            raise Exception(f"Token request timed out after 30 seconds for domain {self.domain}")
+            raise _token_request_error(
+                f"Token request timed out after 30 seconds for domain {self.domain}"
+            ) from None
         except requests.exceptions.RequestException as e:
-            raise Exception(f"Token request failed for domain {self.domain}: {str(e)}") from e
+            raise _token_request_error(f"Token request failed for domain {self.domain}: {str(e)}", e) from e
 
     def clear_tokens(self):
         """ Clear stored tokens. """
@@ -325,6 +357,8 @@ class ManagementTokenManager:
             return introspection_result
             
         except requests.exceptions.Timeout:
-            raise Exception(f"Introspection request timed out after 30 seconds for domain {self.domain}") from None
+            raise _token_request_error(
+                f"Introspection request timed out after 30 seconds for domain {self.domain}"
+            ) from None
         except requests.exceptions.RequestException as e:
-            raise Exception(f"Introspection request failed for domain {self.domain}: {str(e)}") from e
+            raise _token_request_error(f"Introspection request failed for domain {self.domain}: {str(e)}", e) from e

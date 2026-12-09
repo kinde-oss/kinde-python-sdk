@@ -32,12 +32,18 @@ class SmartOAuth(BaseOAuth):
         except RuntimeError:
             return False
     
-    def _warn_async_context(self, method_name: str):
+    def _warn_async_context(self, method_name: str, async_method: Optional[str] = None):
         """Warn when using sync method in async context."""
         if not self._context_warning_shown:
+            if async_method:
+                advice = f"Consider using '{async_method}' for better performance."
+            else:
+                advice = (
+                    "It can block the event loop; consider running it in a worker thread, "
+                    f"for example with asyncio.to_thread(oauth.{method_name})."
+                )
             warnings.warn(
-                f"Using sync method '{method_name}' in async context. "
-                f"Consider using '{method_name}_async' for better performance.",
+                f"Using sync method '{method_name}' in async context. {advice}",
                 DeprecationWarning,
                 stacklevel=3
             )
@@ -52,7 +58,7 @@ class SmartOAuth(BaseOAuth):
     def get_user_info(self) -> Dict[str, Any]:
         """Get user information synchronously."""
         if self._is_async_context():
-            self._warn_async_context("get_user_info")
+            self._warn_async_context("get_user_info", "get_user_info_async")
         return self._sync_oauth.get_user_info()
     
     async def get_user_info_async(self) -> Dict[str, Any]:

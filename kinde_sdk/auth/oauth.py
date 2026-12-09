@@ -1,4 +1,5 @@
 import asyncio
+import hashlib
 import hmac
 import os
 import jwt
@@ -6,6 +7,7 @@ import requests
 import logging
 import threading
 import time
+from collections import deque
 from typing import Any, Dict, List, Optional, Union
 from urllib.parse import urlencode
 
@@ -73,6 +75,20 @@ def _describe_token_error(response: requests.Response) -> str:
     if isinstance(error, str) and error.replace("_", "").isalnum() and len(error) <= 64:
         message += f" ({error})"
     return message
+
+
+# A standalone sign-in that is not answered within this many seconds is discarded
+PENDING_LOGIN_TTL = 3600
+
+
+def pending_login_key(state: str) -> str:
+    """
+    Storage key of a standalone sign-in in progress.
+
+    The state is hashed because the callback looks the record up with the
+    value the browser sends back.
+    """
+    return "user:pending:" + hashlib.sha256(str(state).encode("utf-8")).hexdigest()
 
 
 class OAuth:
@@ -192,11 +208,19 @@ class OAuth:
             storage=self._storage,
         )
 
+    # True without a framework integration. Set by _initialize_null_framework().
+    _standalone = False
+
     def _initialize_null_framework(self, storage_config: Dict[str, Any]) -> None:
         """
         Initialize the null framework for standalone usage.
         This sets up the null framework and its associated storage.
         """
+        # Without a framework there is no per-browser session: every user's
+        # sign-in goes through the same store (see _save_pending_login)
+        self._standalone = True
+        self._pending_logins = deque()
+
         from kinde_sdk.core.framework.null_framework import NullFramework
         
         # Create null framework instance (singleton)
@@ -423,12 +447,14 @@ class OAuth:
         # Generate state if not provided
         state = login_options.get(LoginOptions.STATE, generate_random_string(32))
         search_params["state"] = state
-        self._session_manager.storage_manager.setItems("user:state", {"value": state})
+        if not self._standalone:
+            self._session_manager.storage_manager.setItems("user:state", {"value": state})
         
         # Generate nonce if not provided
         nonce = login_options.get(LoginOptions.NONCE, generate_random_string(16))
         search_params["nonce"] = nonce
-        self._session_manager.storage_manager.setItems("user:nonce", {"value": nonce})
+        if not self._standalone:
+            self._session_manager.storage_manager.setItems("user:nonce", {"value": nonce})
         
         # Handle PKCE
         code_verifier = ""
@@ -439,7 +465,11 @@ class OAuth:
             pkce_data = await generate_pkce_pair(52)  # Use 52 chars to match JS implementation
             code_verifier = pkce_data["code_verifier"]
             search_params["code_challenge"] = pkce_data["code_challenge"]
-            self._session_manager.storage_manager.setItems("user:code_verifier", {"value": code_verifier})
+            if not self._standalone:
+                self._session_manager.storage_manager.setItems("user:code_verifier", {"value": code_verifier})
+
+        if self._standalone:
+            self._save_pending_login(state, nonce, code_verifier)
         
         # Set code challenge method
         code_challenge_method = login_options.get(LoginOptions.CODE_CHALLENGE_METHOD, "S256")
@@ -668,7 +698,7 @@ class OAuth:
         )
 
         # Remember what was asked for, so a callback error can say what was not met
-        self._session_manager.storage_manager.setItems("user:step_up", {
+        self._save_pending_step_up({
             "state": auth_url_data["state"],
             "acr_values": requested_acr,
             "max_age": requested_max_age,
@@ -952,39 +982,28 @@ class OAuth:
         if error:
             self._raise_callback_error(error, error_description, state)
 
-        storage = self._session_manager.storage_manager
-
         # Verify state. A callback is only accepted for a login started by this
         # SDK in this session: a state must have been stored, and the callback
         # must present the same value. Missing state is rejected, not skipped.
-        stored_state = storage.get("user:state")
-        expected_state = stored_state.get("value") if stored_state else None
+        pending = self._pending_login(state)
+        expected_state = pending.get("state") if pending else None
         if not expected_state or state != expected_state:
             self._logger.error("State mismatch in OAuth callback")
             raise KindeLoginException("Invalid state parameter")
 
         # Every SDK-started login stores a nonce. Without it the ID token can't be
         # bound to this login, so reject before the code is redeemed.
-        stored_nonce = storage.get("user:nonce")
-        expected_nonce = stored_nonce.get("value") if stored_nonce else None
+        expected_nonce = pending.get("nonce")
         if not expected_nonce:
             self._logger.error("No nonce stored for OAuth callback")
             raise KindeLoginException("Missing nonce for this login")
 
-        # State and nonce are single-use: consume them once they have been
-        # validated, so they can't be replayed even if the rest of the flow fails.
-        storage.delete("user:state")
-        storage.delete("user:nonce")
+        # State, nonce and PKCE verifier are single-use: consume them once they
+        # have been validated, so they can't be replayed even if the rest of
+        # the flow fails.
+        self._clear_pending_login(state)
+        code_verifier = pending.get("code_verifier")
 
-        # Get code verifier for PKCE
-        code_verifier = None
-        stored_code_verifier = self._session_manager.storage_manager.get("user:code_verifier")
-        if stored_code_verifier:
-            code_verifier = stored_code_verifier.get("value")
-            
-            # Clean up the used code verifier
-            self._session_manager.storage_manager.delete("user:code_verifier")
-        
         # Exchange code for tokens
         try:
             token_data = await self.exchange_code_for_tokens(code, code_verifier)
@@ -1084,6 +1103,89 @@ class OAuth:
             self._logger.error("Nonce mismatch in ID token")
             raise KindeLoginException("Invalid nonce in ID token")
 
+    def _save_pending_login(self, state: str, nonce: str, code_verifier: Optional[str]) -> None:
+        """
+        Store a standalone sign-in in progress under its own state.
+
+        With a framework, the state, nonce and PKCE verifier live in the
+        browser's session, one sign-in at a time. Standalone storage is shared
+        by every user, so fixed keys would let one sign-in overwrite another
+        that has not finished. Each one is kept as a single record instead,
+        written once all three values exist.
+        """
+        storage = self._session_manager.storage_manager
+        now = time.time()
+
+        # Forget sign-ins this client started that were never finished
+        try:
+            while self._pending_logins and self._pending_logins[0][0] < now - PENDING_LOGIN_TTL:
+                storage.delete(self._pending_logins.popleft()[1])
+        except IndexError:
+            pass  # another thread removed it first
+
+        key = pending_login_key(state)
+        storage.setItems(key, {
+            "state": state,
+            "nonce": nonce,
+            "code_verifier": code_verifier or None,
+            "created_at": now,
+        })
+        self._pending_logins.append((now, key))
+
+    def _save_pending_step_up(self, request: Dict[str, Any]) -> None:
+        """Remember what a step-up asked for, alongside its sign-in in progress."""
+        storage = self._session_manager.storage_manager
+        if not self._standalone:
+            storage.setItems("user:step_up", request)
+            return
+        key = pending_login_key(request["state"])
+        login = storage.get(key)
+        if isinstance(login, dict):
+            storage.setItems(key, {**login, "step_up": request})
+
+    def _pending_login(self, state: Optional[str]) -> Optional[Dict[str, Any]]:
+        """
+        The sign-in in progress that a callback answers: its ``state``,
+        ``nonce``, ``code_verifier`` and ``step_up`` request. None if there is
+        none. The caller still compares the state.
+        """
+        storage = self._session_manager.storage_manager
+        if self._standalone:
+            if not state:
+                return None
+            login = storage.get(pending_login_key(state))
+            if not isinstance(login, dict):
+                return None
+            if time.time() - login.get("created_at", 0) > PENDING_LOGIN_TTL:
+                storage.delete(pending_login_key(state))
+                return None
+            return login
+
+        stored_state = storage.get("user:state")
+        if not stored_state or not stored_state.get("value"):
+            return None
+        stored_nonce = storage.get("user:nonce")
+        stored_code_verifier = storage.get("user:code_verifier")
+        return {
+            "state": stored_state["value"],
+            "nonce": stored_nonce.get("value") if stored_nonce else None,
+            "code_verifier": stored_code_verifier.get("value") if stored_code_verifier else None,
+            "step_up": storage.get("user:step_up"),
+        }
+
+    def _clear_pending_login(self, state: str, step_up: bool = False) -> None:
+        """Consume a sign-in in progress, and with ``step_up`` its step-up request too."""
+        storage = self._session_manager.storage_manager
+        if self._standalone:
+            # One record holds everything, the step-up request included
+            storage.delete(pending_login_key(state))
+            return
+        keys = ["user:state", "user:nonce", "user:code_verifier"]
+        if step_up:
+            keys.append("user:step_up")
+        for key in keys:
+            storage.delete(key)
+
     def _raise_callback_error(self, error: str, error_description: Optional[str], state: Optional[str]) -> None:
         """
         Raise the exception for an OAuth error returned to the callback.
@@ -1092,10 +1194,8 @@ class OAuth:
         cleared, so the same error redirect cannot be replayed. Stored tokens
         are not touched, and nothing is retried.
         """
-        storage = self._session_manager.storage_manager
-
-        stored_state = storage.get("user:state")
-        expected_state = stored_state.get("value") if stored_state else None
+        login = self._pending_login(state)
+        expected_state = login.get("state") if login else None
         if (
             not state
             or not expected_state
@@ -1105,13 +1205,12 @@ class OAuth:
             raise KindeLoginException("Invalid state parameter")
 
         # What the step-up request asked for, if this answers one
-        pending = storage.get("user:step_up")
+        pending = login.get("step_up")
         if not isinstance(pending, dict) or pending.get("state") != state:
             pending = {}
 
         # The authorization response has arrived: this request is finished
-        for key in ("user:state", "user:nonce", "user:code_verifier", "user:step_up"):
-            storage.delete(key)
+        self._clear_pending_login(state, step_up=True)
 
         error_class = CALLBACK_ERRORS.get(error)
         if error_class is not None:

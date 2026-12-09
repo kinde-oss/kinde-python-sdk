@@ -15,15 +15,18 @@ the Flask / FastAPI tests drive the real ``/login`` and ``/callback`` routes.
 Only the network calls (token endpoint, userinfo) are mocked.
 """
 import asyncio
+import base64
+import hashlib
 import tempfile
 import time
+from collections import deque
 from unittest.mock import patch, MagicMock, AsyncMock
 from urllib.parse import urlparse, parse_qs
 
 import jwt
 import pytest
 
-from kinde_sdk.auth.oauth import OAuth
+from kinde_sdk.auth.oauth import OAuth, PENDING_LOGIN_TTL, pending_login_key
 from kinde_sdk.core.exceptions import KindeLoginException
 from kinde_sdk.core.framework.framework_factory import FrameworkFactory
 from kinde_sdk.core.storage.storage_manager import StorageManager
@@ -95,6 +98,15 @@ def _storage():
     return StorageManager()
 
 
+def _pending():
+    """The standalone sign-ins in progress, as stored (one record per state)."""
+    return [
+        value
+        for key, value in _storage()._storage._storage.items()
+        if key.startswith("user:pending:")
+    ]
+
+
 # ---------------------------------------------------------------------------
 # Standalone (null framework, real memory storage)
 # ---------------------------------------------------------------------------
@@ -104,7 +116,7 @@ class TestCallbackStateStandalone:
     def test_callback_without_state_rejected_when_state_stored(self, standalone_oauth, network):
         """(a) A callback with no `state` param must not reach token exchange."""
         asyncio.run(standalone_oauth.login())
-        assert _storage().get("user:state") is not None
+        assert len(_pending()) == 1
 
         network.return_value = _token_response(_id_token(nonce="whatever"))
         with pytest.raises(KindeLoginException):
@@ -129,9 +141,7 @@ class TestCallbackStateStandalone:
         q = _query(asyncio.run(standalone_oauth.login()))
         network.return_value = _token_response(_id_token(nonce=q["nonce"]))
         asyncio.run(standalone_oauth.handle_redirect("code", "u1", q["state"]))
-        assert _storage().get("user:state") is None
-        assert _storage().get("user:nonce") is None
-        assert _storage().get("user:code_verifier") is None
+        assert _pending() == []
 
         network.reset_mock()
         with pytest.raises(KindeLoginException):
@@ -153,8 +163,85 @@ class TestCallbackStateStandalone:
         network.return_value = _token_response(_id_token(nonce=q["nonce"]))
         asyncio.run(standalone_oauth.handle_redirect("code", "victim", q["state"]))
         assert network.call_count == 1
-        assert _storage().get("user:state") is None
-        assert _storage().get("user:nonce") is None
+        assert _pending() == []
+
+
+def _challenge(verifier):
+    digest = hashlib.sha256(verifier.encode()).digest()
+    return base64.urlsafe_b64encode(digest).rstrip(b"=").decode()
+
+
+class TestOverlappingSignInsStandalone:
+    """Standalone storage is shared by every user, so each sign-in in progress
+    is kept under its own state instead of one fixed set of keys."""
+
+    def test_overlapping_sign_ins_both_complete(self, standalone_oauth, network):
+        first = _query(asyncio.run(standalone_oauth.login()))
+        second = _query(asyncio.run(standalone_oauth.login()))
+
+        for user_id, q in (("u1", first), ("u2", second)):
+            network.return_value = _token_response(_id_token(nonce=q["nonce"]))
+            asyncio.run(standalone_oauth.handle_redirect("code", user_id, q["state"]))
+            # Each callback redeems its code with its own PKCE verifier
+            sent = network.call_args.kwargs["data"]
+            assert _challenge(sent["code_verifier"]) == q["code_challenge"]
+
+        assert network.call_count == 2
+        assert _pending() == []
+
+    def test_sign_ins_that_interleave_keep_their_own_verifier(self, standalone_oauth):
+        """login() awaits between choosing the state and the PKCE verifier."""
+        import kinde_sdk.auth.oauth as oauth_module
+        generate = oauth_module.generate_pkce_pair
+
+        async def both():
+            first_can_finish = asyncio.Event()
+            calls = []
+
+            async def first_finishes_last(length):
+                calls.append(length)
+                pair = await generate(length)
+                if len(calls) == 1:
+                    await first_can_finish.wait()
+                return pair
+
+            with patch.object(oauth_module, "generate_pkce_pair", first_finishes_last):
+                first = asyncio.create_task(standalone_oauth.login())
+                await asyncio.sleep(0)
+                second = await standalone_oauth.login()
+                first_can_finish.set()
+                return await first, second
+
+        for url in asyncio.run(both()):
+            q = _query(url)
+            login = _storage().get(pending_login_key(q["state"]))
+            assert login["nonce"] == q["nonce"]
+            assert _challenge(login["code_verifier"]) == q["code_challenge"]
+
+    def test_sign_in_that_was_never_finished_expires(self, standalone_oauth, network):
+        q = _query(asyncio.run(standalone_oauth.login()))
+        key = pending_login_key(q["state"])
+        expired = time.time() - PENDING_LOGIN_TTL - 1
+        _storage().setItems(key, {**_storage().get(key), "created_at": expired})
+
+        network.return_value = _token_response(_id_token(nonce=q["nonce"]))
+        with pytest.raises(KindeLoginException):
+            asyncio.run(standalone_oauth.handle_redirect("code", "u1", q["state"]))
+        network.assert_not_called()
+        assert _pending() == []
+
+    def test_abandoned_sign_ins_are_removed_by_a_later_login(self, standalone_oauth):
+        asyncio.run(standalone_oauth.login())
+        asyncio.run(standalone_oauth.login())
+        assert len(_pending()) == 2
+        # Both were started more than the time limit ago
+        standalone_oauth._pending_logins = deque(
+            (started - PENDING_LOGIN_TTL - 1, key) for started, key in standalone_oauth._pending_logins
+        )
+
+        latest = _query(asyncio.run(standalone_oauth.login()))
+
+        assert [login["state"] for login in _pending()] == [latest["state"]]
 
 
 class TestCallbackNoLoginInProgressStandalone:
@@ -162,7 +249,7 @@ class TestCallbackNoLoginInProgressStandalone:
 
     @pytest.mark.parametrize("state", [None, "", "attacker-state"])
     def test_callback_rejected_when_no_login_in_progress(self, standalone_oauth, network, state):
-        assert _storage().get("user:state") is None
+        assert _pending() == []
         network.return_value = _token_response(_id_token(nonce="x"))
         with pytest.raises(KindeLoginException):
             asyncio.run(standalone_oauth.handle_redirect("attacker_code", "victim", state))
@@ -187,7 +274,7 @@ class TestCallbackNonceStandalone:
 
     def test_valid_state_and_nonce_accepted(self, standalone_oauth, network):
         q = _query(asyncio.run(standalone_oauth.login()))
-        verifier = _storage().get("user:code_verifier")["value"]
+        verifier = _pending()[0]["code_verifier"]
         network.return_value = _token_response(_id_token(nonce=q["nonce"]))
 
         result = asyncio.run(standalone_oauth.handle_redirect("code", "u1", q["state"]))
@@ -205,7 +292,7 @@ class TestCallbackNonceStandalone:
             asyncio.run(standalone_oauth.handle_redirect("code", "u1", q["state"]))
         # No session must have been established for the user
         assert standalone_oauth._session_manager.get_token_manager("u1") is None
-        assert _storage().get("user:nonce") is None
+        assert _pending() == []
 
     def test_id_token_without_nonce_rejected(self, standalone_oauth, network):
         """(b) An ID token with no nonce claim is rejected when a nonce was sent."""
@@ -233,7 +320,8 @@ class TestCallbackNonceStandalone:
     def test_missing_stored_nonce_rejected_before_token_exchange(self, standalone_oauth, network):
         """Losing the stored nonce must not turn nonce validation off."""
         q = _query(asyncio.run(standalone_oauth.login()))
-        _storage().delete("user:nonce")
+        key = pending_login_key(q["state"])
+        _storage().setItems(key, {**_storage().get(key), "nonce": None})
         network.return_value = _token_response(_id_token(nonce=q["nonce"]))
         with pytest.raises(KindeLoginException):
             asyncio.run(standalone_oauth.handle_redirect("code", "u1", q["state"]))

@@ -11,6 +11,7 @@ import threading
 from unittest.mock import patch, Mock, MagicMock
 import requests
 
+from kinde_sdk.management.exceptions import ApiException, ServiceException, UnauthorizedException
 from kinde_sdk.management.management_token_manager import ManagementTokenManager
 
 
@@ -216,6 +217,36 @@ class TestManagementTokenManager:
         assert manager.tokens["access_token"] == "new_access_token"
         assert manager.tokens["expires_at"] == 2000 + 3600
     
+    @pytest.mark.parametrize("status, expected", [(401, UnauthorizedException), (503, ServiceException)])
+    @patch('kinde_sdk.management.management_token_manager.requests.post')
+    def test_request_new_token_failure_is_an_api_exception(self, mock_post, status, expected):
+        """Test that a rejected token request raises what `except ApiException` catches."""
+        manager = ManagementTokenManager("test.kinde.com", "client_id", "wrong_secret")
+        mock_response = Mock(status_code=status)
+        mock_response.raise_for_status.side_effect = requests.exceptions.HTTPError(
+            f"{status} Client Error", response=mock_response
+        )
+        mock_post.return_value = mock_response
+
+        with pytest.raises(ApiException) as exc_info:
+            manager.request_new_token()
+
+        assert type(exc_info.value) is expected
+        assert exc_info.value.status == status
+        assert "Token request failed for domain test.kinde.com" in exc_info.value.reason
+
+    @patch('kinde_sdk.management.management_token_manager.requests.post')
+    def test_request_new_token_without_a_response_has_status_zero(self, mock_post):
+        """Test that a timeout or connection error is an ApiException with status 0."""
+        manager = ManagementTokenManager("test.kinde.com", "client_id", "client_secret")
+
+        for error in (requests.exceptions.Timeout(), requests.exceptions.ConnectionError("no route")):
+            mock_post.side_effect = error
+            with pytest.raises(ApiException) as exc_info:
+                manager.request_new_token()
+            assert type(exc_info.value) is ApiException
+            assert exc_info.value.status == 0
+
     @patch('kinde_sdk.management.management_token_manager.requests.post')
     def test_request_new_token_http_error(self, mock_post):
         """Test token request with HTTP error."""

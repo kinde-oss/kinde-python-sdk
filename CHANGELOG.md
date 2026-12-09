@@ -11,7 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Portals**: `PortalPage.ORGANIZATION_BILLING`, `PortalPage.BILLING`, `PortalPage.PLAN_DETAILS`
   and `PortalPage.PLAN_SELECTION`, and a new `PortalTab` enum (`INVOICES`, `PAYMENT_METHODS`,
   `BILLING_INFORMATION`) passed as `tab` to `generate_portal_url()` to choose the Billing page
-  tab. The generated `SelfServePortalApi.get_portal_link()` also accepts `tab`.
+  tab. The tab is only sent for the Billing pages; an unknown tab is ignored and the page opens
+  on payment methods. The generated `SelfServePortalApi.get_portal_link()` also accepts `tab`.
 
 ### Changed
 - **Portals**: `PortalPage.ORGANIZATION_PAYMENT_DETAILS` and `PortalPage.PAYMENT_DETAILS` are

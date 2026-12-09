@@ -73,13 +73,30 @@ async def test_accepts_plain_string_values():
     assert query["tab"] == ["billing_information"]
 
 
-async def test_rejects_unknown_tab():
-    portals = _portals_with_token()
-    with pytest.raises(ValueError):
-        await portals.generate_portal_url(
-            "example.kinde.com", "https://myapp.com/return",
-            sub_nav=PortalPage.BILLING, tab="not_a_tab",
-        )
+@pytest.mark.parametrize(
+    "tab", ["not-a-tab", "paymentMethods", "", None],
+    ids=["unknown", "camel_case", "empty", "none"],
+)
+async def test_ignores_unknown_tab_on_billing_page(tab):
+    query = await _requested_query(sub_nav=PortalPage.ORGANIZATION_BILLING, tab=tab)
+    assert query["subnav"] == ["organization_billing"]
+    assert "tab" not in query
+
+
+async def test_ignores_tab_when_page_is_not_billing():
+    query = await _requested_query(
+        sub_nav=PortalPage.PROFILE, tab=PortalTab.BILLING_INFORMATION
+    )
+    assert query["subnav"] == ["profile"]
+    assert "tab" not in query
+
+
+@pytest.mark.parametrize("page", [PortalPage.BILLING, PortalPage.ORGANIZATION_BILLING])
+@pytest.mark.parametrize("tab", list(PortalTab))
+async def test_sends_every_tab_on_both_billing_pages(page, tab):
+    query = await _requested_query(sub_nav=page, tab=tab)
+    assert query["subnav"] == [page.value]
+    assert query["tab"] == [tab.value]
 
 
 def test_portal_page_values_match_account_api():

@@ -80,6 +80,21 @@ class Portals:
             url = 'https://' + url
         return url.rstrip('/')
 
+    @staticmethod
+    def _resolve_billing_tab(page: PortalPage, tab: Any) -> Optional[str]:
+        """Return the tab value to send, or None to leave it off.
+
+        Only the Billing pages take a tab. A tab on any other page, a missing
+        tab or an unknown value is dropped, matching the Account API (which
+        ignores them) and js-utils.
+        """
+        if page not in (PortalPage.BILLING, PortalPage.ORGANIZATION_BILLING):
+            return None
+        try:
+            return PortalTab(tab).value
+        except (ValueError, TypeError):
+            return None
+
     async def generate_portal_url(
         self,
         domain: str,
@@ -94,8 +109,10 @@ class Portals:
             domain: The domain of the Kinde instance
             return_url: URL to redirect to after completing the portal flow
             sub_nav: Sub-navigation section to display (defaults to PortalPage.PROFILE)
-            tab: Billing page tab to open. Only used when sub_nav is
-                PortalPage.ORGANIZATION_BILLING or PortalPage.BILLING.
+            tab: Billing page tab to open. Only sent when sub_nav is
+                PortalPage.ORGANIZATION_BILLING or PortalPage.BILLING. A tab on
+                any other page, or an unknown value, is left off the request
+                and the Billing page opens on payment methods.
             
         Returns:
             Dict containing the URL to redirect to:
@@ -123,12 +140,12 @@ class Portals:
 
         sanitized_domain = self._sanitize_url(domain)
         # The Account API reads this parameter as "subnav" (no underscore).
-        query = {
-            'subnav': PortalPage(sub_nav).value,
-            'return_url': return_url,
-        }
-        if tab is not None:
-            query['tab'] = PortalTab(tab).value
+        page = PortalPage(sub_nav)
+        query = {'subnav': page.value}
+        billing_tab = self._resolve_billing_tab(page, tab)
+        if billing_tab is not None:
+            query['tab'] = billing_tab
+        query['return_url'] = return_url
         params = urllib.parse.urlencode(query)
         
         url = f"{sanitized_domain}/account_api/v1/portal_link?{params}"

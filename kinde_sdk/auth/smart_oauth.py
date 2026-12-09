@@ -44,7 +44,8 @@ class SmartOAuth(BaseOAuth):
                 )
             warnings.warn(
                 f"Using sync method '{method_name}' in async context. {advice}",
-                DeprecationWarning,
+                # Shown by default, unlike DeprecationWarning, and nothing here is deprecated
+                RuntimeWarning,
                 stacklevel=3
             )
             self._context_warning_shown = True

@@ -167,6 +167,8 @@ class TestSmartOAuthWarningBehavior:
             with patch('warnings.warn') as mock_warn:
                 getattr(smart_oauth, method)(*args)
             message = mock_warn.call_args[0][0]
+            # A category Python shows by default; nothing here is deprecated
+            assert mock_warn.call_args[0][1] is RuntimeWarning
 
             for suggested in [word.strip("'.") for word in message.split() if word.strip("'.").endswith("_async")]:
                 assert hasattr(SmartOAuth, suggested), message

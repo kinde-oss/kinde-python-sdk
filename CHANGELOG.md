@@ -18,8 +18,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `UnauthorizedException`, `BadRequestException`, `ForbiddenException` or `ServiceException`
   subclass, by HTTP status; `status` is `0` for a timeout or connection error), so the same
   `except ApiException` covers credentials and API calls. `except Exception` still catches it.
+  The original `requests` error is chained in every case, including timeouts.
 - **SmartOAuth**: the warning for a sync method called from async code suggested
   `<method>_async`, which exists only for `get_user_info`. Other methods now get advice that works.
+  The warning is now a `RuntimeWarning`, which Python shows by default, not a `DeprecationWarning`.
 
 ## [2.5.0] - 2026-12-08
 

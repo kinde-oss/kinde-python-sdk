@@ -294,10 +294,10 @@ class ManagementTokenManager:
             self.set_tokens(token_data)
             return self.tokens["access_token"]
             
-        except requests.exceptions.Timeout:
+        except requests.exceptions.Timeout as e:
             raise _token_request_error(
                 f"Token request timed out after 30 seconds for domain {self.domain}"
-            ) from None
+            ) from e
         except requests.exceptions.RequestException as e:
             raise _token_request_error(f"Token request failed for domain {self.domain}: {str(e)}", e) from e
 
@@ -356,9 +356,9 @@ class ManagementTokenManager:
             
             return introspection_result
             
-        except requests.exceptions.Timeout:
+        except requests.exceptions.Timeout as e:
             raise _token_request_error(
                 f"Introspection request timed out after 30 seconds for domain {self.domain}"
-            ) from None
+            ) from e
         except requests.exceptions.RequestException as e:
             raise _token_request_error(f"Introspection request failed for domain {self.domain}: {str(e)}", e) from e

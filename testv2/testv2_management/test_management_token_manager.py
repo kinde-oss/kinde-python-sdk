@@ -246,6 +246,8 @@ class TestManagementTokenManager:
                 manager.request_new_token()
             assert type(exc_info.value) is ApiException
             assert exc_info.value.status == 0
+            # The original requests error stays attached
+            assert exc_info.value.__cause__ is error
 
     @patch('kinde_sdk.management.management_token_manager.requests.post')
     def test_request_new_token_http_error(self, mock_post):

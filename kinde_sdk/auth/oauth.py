@@ -7,6 +7,7 @@ import requests
 import logging
 import threading
 import time
+import warnings
 from collections import deque
 from typing import Any, Dict, List, Optional, Union
 from urllib.parse import urlencode
@@ -76,6 +77,11 @@ def _describe_token_error(response: requests.Response) -> str:
         message += f" ({error})"
     return message
 
+
+# Default of handle_redirect(expected_state=...): "the caller didn't say". None
+# can't be the default, because None is what an app passes when the browser
+# has no saved state, and that must be rejected.
+NOT_GIVEN: Any = object()
 
 # A standalone sign-in that is not answered within this many seconds is discarded
 PENDING_LOGIN_TTL = 3600
@@ -210,6 +216,7 @@ class OAuth:
 
     # True without a framework integration. Set by _initialize_null_framework().
     _standalone = False
+    _unbound_callback_warned = False
 
     def _initialize_null_framework(self, storage_config: Dict[str, Any]) -> None:
         """
@@ -951,6 +958,7 @@ class OAuth:
         state: Optional[str] = None,
         error: Optional[str] = None,
         error_description: Optional[str] = None,
+        expected_state: Optional[str] = NOT_GIVEN,
     ) -> Dict[str, Any]:
         """
         Handle the OAuth redirect and exchange the code for tokens.
@@ -965,6 +973,13 @@ class OAuth:
             state: State parameter for verification
             error: The ``error`` parameter from the redirect, if any
             error_description: The ``error_description`` parameter from the redirect, if any
+            expected_state: The state your app saved in this user's browser
+                (a cookie, say) when it started the sign-in. The callback is
+                rejected unless it carries the same state, including when
+                this is ``None`` or empty because the browser has none. Pass
+                it whenever you handle the callback without the Flask or
+                FastAPI integration, where the SDK has no browser session of
+                its own to check against.
             
         Returns:
             Dict with user and token information
@@ -977,6 +992,28 @@ class OAuth:
             KindeCallbackError: The redirect carried any other ``error``.
             KindeLoginException: The state is missing or doesn't match.
         """
+        # Tie the callback to the browser that started the sign-in. Checked
+        # before anything is consumed, so a callback sent to another browser
+        # leaves the genuine sign-in pending.
+        if expected_state is not NOT_GIVEN:
+            if (
+                not state
+                or not expected_state
+                or not hmac.compare_digest(str(state).encode("utf-8"), str(expected_state).encode("utf-8"))
+            ):
+                self._logger.error("Callback state is not the one saved in this browser")
+                raise KindeLoginException("Invalid state parameter")
+        elif self._standalone and not self._unbound_callback_warned:
+            self._unbound_callback_warned = True
+            warnings.warn(
+                "handle_redirect() was called without expected_state. Without the Flask or FastAPI "
+                "integration the SDK cannot tell which browser started a sign-in: save the state in "
+                "the user's browser when you call login(), and pass it back as expected_state. "
+                "See \"Sign-in without Flask or FastAPI\" in the README.",
+                RuntimeWarning,
+                stacklevel=2,
+            )
+
         # An error redirect is answered first. Its state is validated there, and
         # the pending request is consumed, before anything is raised.
         if error:

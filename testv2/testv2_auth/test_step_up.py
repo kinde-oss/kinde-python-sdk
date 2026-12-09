@@ -108,6 +108,15 @@ async def sign_in(client, http, response=None, user_id=USER_ID):
     )
 
 
+async def complete_callback_with_expected_state(client, http, url, expected_state):
+    http.token_responses.append(token_response("bound", id_claims={"acr": "mfa"}))
+    result = await client.handle_redirect(
+        "auth_code", USER_ID, query(url)["state"], expected_state=expected_state
+    )
+    NullFramework().set_user_id(USER_ID)
+    return result
+
+
 def pending_logins():
     """The standalone sign-ins in progress, as stored (one record per state)."""
     return [
@@ -547,6 +556,27 @@ class TestCallbackErrors:
         assert raised.value.acr_values == "mfa"
         # The other sign-in is untouched
         assert [login["state"] for login in pending_logins()] == [other_state]
+
+    @pytest.mark.parametrize("cls", [OAuth, AsyncOAuth, SmartOAuth])
+    async def test_expected_state_is_checked_by_every_client(self, http, cls):
+        client = make_client(cls)
+        url = await client.step_up(acr="mfa", login_options={"state": "state-chosen-by-the-app"})
+        assert query(url)["state"] == "state-chosen-by-the-app"
+
+        # Another browser, which has no saved state
+        with pytest.raises(KindeLoginException, match="Invalid state"):
+            await client.handle_redirect(
+                "auth_code", USER_ID, "state-chosen-by-the-app", expected_state=None
+            )
+        with pytest.raises(KindeLoginException, match="Invalid state"):
+            await client.handle_redirect(
+                None, None, "state-chosen-by-the-app",
+                error="unmet_authentication_requirements", expected_state="something-else",
+            )
+
+        # The browser that started it
+        await complete_callback_with_expected_state(client, http, url, "state-chosen-by-the-app")
+        assert pending_logins() == []
 
     async def test_error_without_a_pending_request_fails_state_validation(self, oauth):
         with pytest.raises(KindeLoginException, match="Invalid state"):

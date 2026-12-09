@@ -546,6 +546,34 @@ if __name__ == "__main__":
     main()
 ```
 
+## Sign-in without Flask or FastAPI
+
+With the Flask and FastAPI integrations, the SDK keeps each sign-in in the user's session, so a callback is only accepted in the browser that started it. Without them (a Lambda, a Cloud Function, your own HTTP server) the SDK has no browser session, so your app makes that link: save the `state` in the browser when the sign-in starts, and hand it back on the callback.
+
+```python
+import secrets
+
+# Start of the sign-in
+state = secrets.token_urlsafe(32)
+url = await oauth.login({"state": state})
+# Redirect to `url`, and set the state in a cookie on that response:
+#   Set-Cookie: kinde_state=<state>; HttpOnly; Secure; SameSite=Lax; Max-Age=3600; Path=/
+
+# Callback
+await oauth.handle_redirect(
+    code,
+    user_id,
+    state,                                      # the `state` query parameter
+    expected_state=cookies.get("kinde_state"),  # what this browser was given
+)
+# Then delete the cookie.
+```
+
+- The callback raises `KindeLoginException` unless the two match. A browser with no cookie is rejected too, so pass the cookie value as it is, `None` included.
+- `register()` takes the same `state` option. For `step_up()`, pass it in `login_options`, or read `state` from the query string of the URL it returns.
+- Leaving `expected_state` out still works, with a one-time `RuntimeWarning`. It will be required for standalone use in the next major version.
+- A sign-in that isn't finished within an hour expires. If your storage is shared between instances, give keys starting with `user:pending:` a matching expiry.
+
 ## Step-up authentication
 
 Ask Kinde for a stronger or more recent authentication before a sensitive action, for example "MFA in the last 5 minutes before changing payout details". Kinde collects only what is missing (the second factor, or a passkey), and the user keeps their session. This is [RFC 9470](https://www.rfc-editor.org/rfc/rfc9470) on the normal Kinde login flow. There is nothing to register in Kinde, and nothing changes for existing logins.

@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Standalone sign-in**: `handle_redirect()` takes an optional `expected_state`, the state your
+  app saved in the user's browser when it started the sign-in. The callback is rejected unless it
+  carries the same state. Use it whenever you handle the callback without the Flask or FastAPI
+  integration; leaving it out there now gives a one-time `RuntimeWarning`, and it will be required
+  in the next major version. See "Sign-in without Flask or FastAPI" in the README.
+
 ### Fixed
 - **Standalone sign-ins that overlap**: without a framework integration, the `state`, `nonce` and
   PKCE verifier of a sign-in in progress were stored under fixed keys shared by every user, so a

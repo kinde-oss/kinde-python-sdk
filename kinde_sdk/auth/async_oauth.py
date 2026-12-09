@@ -6,7 +6,7 @@ This ensures consistency for async applications.
 import asyncio
 from typing import Dict, Any, List, Optional, Union
 from .base_oauth import BaseOAuth
-from .oauth import OAuth
+from .oauth import NOT_GIVEN, OAuth
 from kinde_sdk.core.helpers import get_user_details
 from kinde_sdk.core.exceptions import KindeConfigurationException
 
@@ -96,13 +96,15 @@ class AsyncOAuth(BaseOAuth):
         state: Optional[str] = None,
         error: Optional[str] = None,
         error_description: Optional[str] = None,
+        expected_state: Optional[str] = NOT_GIVEN,
     ) -> Dict[str, Any]:
         """Handle OAuth redirect asynchronously."""
+        options = {}
         if error:
-            return await self._sync_oauth.handle_redirect(
-                code, user_id, state, error=error, error_description=error_description
-            )
-        return await self._sync_oauth.handle_redirect(code, user_id, state)
+            options.update(error=error, error_description=error_description)
+        if expected_state is not NOT_GIVEN:
+            options["expected_state"] = expected_state
+        return await self._sync_oauth.handle_redirect(code, user_id, state, **options)
 
     async def step_up(
         self,

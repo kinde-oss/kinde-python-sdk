@@ -19,6 +19,7 @@ import base64
 import hashlib
 import tempfile
 import time
+import warnings
 from collections import deque
 from unittest.mock import patch, MagicMock, AsyncMock
 from urllib.parse import urlparse, parse_qs
@@ -244,6 +245,62 @@ class TestOverlappingSignInsStandalone:
         assert [login["state"] for login in _pending()] == [latest["state"]]
 
 
+class TestCallbackBoundToBrowserStandalone:
+    """Without a framework the SDK has no browser session, so the app passes the
+    state it saved in the browser (`expected_state`) and the SDK compares."""
+
+    def test_callback_in_the_browser_that_started_it_is_accepted(self, standalone_oauth, network):
+        q = _query(asyncio.run(standalone_oauth.login({"state": "state-chosen-by-the-app"})))
+        assert q["state"] == "state-chosen-by-the-app"
+        network.return_value = _token_response(_id_token(nonce=q["nonce"]))
+
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            asyncio.run(standalone_oauth.handle_redirect(
+                "code", "u1", q["state"], expected_state="state-chosen-by-the-app"
+            ))
+
+        assert standalone_oauth._session_manager.get_token_manager("u1") is not None
+
+    @pytest.mark.parametrize("in_this_browser", ["another-sign-in", "", None])
+    def test_callback_delivered_to_another_browser_is_rejected(self, standalone_oauth, network, in_this_browser):
+        """A callback link that someone else started: the state is valid, but
+        this browser was never given it (it has another one, or no cookie)."""
+        q = _query(asyncio.run(standalone_oauth.login()))
+        network.return_value = _token_response(_id_token(nonce=q["nonce"]))
+
+        with pytest.raises(KindeLoginException):
+            asyncio.run(standalone_oauth.handle_redirect(
+                "code", "victim", q["state"], expected_state=in_this_browser
+            ))
+
+        network.assert_not_called()
+        assert standalone_oauth._session_manager.get_token_manager("victim") is None
+        # The sign-in is still there for the browser that started it
+        assert [login["state"] for login in _pending()] == [q["state"]]
+
+    def test_error_callback_delivered_to_another_browser_is_rejected(self, standalone_oauth):
+        q = _query(asyncio.run(standalone_oauth.login()))
+
+        with pytest.raises(KindeLoginException, match="Invalid state"):
+            asyncio.run(standalone_oauth.handle_redirect(
+                None, None, q["state"], error="access_denied", expected_state=None
+            ))
+
+        assert len(_pending()) == 1
+
+    def test_callback_without_expected_state_warns_once(self, standalone_oauth, network):
+        for user_id in ("u1", "u2"):
+            q = _query(asyncio.run(standalone_oauth.login()))
+            network.return_value = _token_response(_id_token(nonce=q["nonce"]))
+            with warnings.catch_warnings(record=True) as caught:
+                warnings.simplefilter("always")
+                asyncio.run(standalone_oauth.handle_redirect("code", user_id, q["state"]))
+            messages = [str(w.message) for w in caught if w.category is RuntimeWarning]
+            # Still accepted; the advice is given on the first callback only
+            assert len([m for m in messages if "expected_state" in m]) == (1 if user_id == "u1" else 0)
+
+
 class TestCallbackNoLoginInProgressStandalone:
     """Nothing stored (no SDK-started login in this session / already logged in)."""
 
@@ -372,6 +429,17 @@ def flask_client(isolated_singletons, monkeypatch):
 
 
 class TestFlaskCallback:
+
+    def test_built_in_callback_does_not_ask_for_expected_state(self, flask_client, network):
+        q = _query(flask_client.get("/login").headers["Location"])
+        network.return_value = _token_response(_id_token(nonce=q["nonce"]))
+
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            r = flask_client.get(f"/callback?code=code&state={q['state']}")
+
+        assert r.status_code == 302
+        assert not [w for w in caught if "expected_state" in str(w.message)]
 
     def test_callback_without_state_rejected(self, flask_client, network):
         r = flask_client.get("/login")

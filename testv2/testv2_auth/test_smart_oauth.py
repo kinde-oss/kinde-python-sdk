@@ -173,6 +173,11 @@ class TestSmartOAuthWarningBehavior:
             for suggested in [word.strip("'.") for word in message.split() if word.strip("'.").endswith("_async")]:
                 assert hasattr(SmartOAuth, suggested), message
             assert ("get_user_info_async" in message) == (method == "get_user_info")
+            # The example is a call that works: get_tokens needs its user_id
+            if method == "is_authenticated":
+                assert "asyncio.to_thread(oauth.is_authenticated)" in message
+            if method == "get_tokens":
+                assert "asyncio.to_thread(oauth.get_tokens, user_id)" in message
 
     @pytest.mark.asyncio
     async def test_warning_only_shown_once(self, smart_oauth, mock_sync_oauth):

@@ -37,6 +37,7 @@ for clean session management. The SDK now supports both:
 import os
 import json
 import asyncio
+import secrets
 import uuid
 import urllib.parse
 import logging
@@ -108,28 +109,36 @@ class SimpleOAuthManager:
         session_id = str(uuid.uuid4())
         return session_id
     
-    async def generate_login_url(self, session_id: str) -> str:
-        """Generate a login URL."""
+    async def generate_login_url(self, session_id: str, state: str) -> str:
+        """Generate a login URL. ``state`` is also saved in the browser (see _start_sign_in)."""
         # Set the current user session using KindeSessionManagement
         self.session_mgmt.set_user_id(session_id)
         
         # Use the standard login() method - it will get user_id from the session management
-        login_url = await self.oauth.login()
+        login_url = await self.oauth.login({"state": state})
         
         return login_url
     
-    async def generate_register_url(self, session_id: str) -> str:
-        """Generate a registration URL."""
+    async def generate_register_url(self, session_id: str, state: str) -> str:
+        """Generate a registration URL. ``state`` is also saved in the browser (see _start_sign_in)."""
         # Set the current user session using KindeSessionManagement
         self.session_mgmt.set_user_id(session_id)
         
         # Use the standard register() method - it will get user_id from the session management
-        register_url = await self.oauth.register()
+        register_url = await self.oauth.register({"state": state})
         
         return register_url
     
-    async def handle_callback(self, session_id: str, code: str, state: Optional[str] = None) -> Dict[str, Any]:
-        """Handle OAuth callback."""
+    async def handle_callback(
+        self, session_id: str, code: str, state: Optional[str], expected_state: Optional[str]
+    ) -> Dict[str, Any]:
+        """
+        Handle OAuth callback.
+
+        ``expected_state`` is the state saved in this browser when it started
+        the sign-in. The SDK rejects the callback unless it matches, so a
+        callback link that someone else started can't be completed here.
+        """
         # Set the current user session using KindeSessionManagement
         self.session_mgmt.set_user_id(session_id)
         
@@ -137,7 +146,8 @@ class SimpleOAuthManager:
         result = await self.oauth.handle_redirect(
             code=code,
             user_id=session_id,
-            state=state
+            state=state,
+            expected_state=expected_state,
         )
         
         return result
@@ -280,13 +290,9 @@ class OAuthHTTPRequestHandler(BaseHTTPRequestHandler):
         try:
             oauth = get_oauth_manager()
             session_id = oauth.create_session()
-            login_url = asyncio.run(oauth.generate_login_url(session_id))
-            
-            # Set session cookie and redirect
-            self.send_response(302)
-            self.send_header('Location', login_url)
-            self.send_header('Set-Cookie', f'session_id={session_id}; HttpOnly; Path=/; SameSite=Lax')
-            self.end_headers()
+            state = secrets.token_urlsafe(32)
+            login_url = asyncio.run(oauth.generate_login_url(session_id, state))
+            self._start_sign_in(login_url, session_id, state)
             
         except Exception:
             logger.exception("Login failed")
@@ -297,13 +303,9 @@ class OAuthHTTPRequestHandler(BaseHTTPRequestHandler):
         try:
             oauth = get_oauth_manager()
             session_id = oauth.create_session()
-            register_url = asyncio.run(oauth.generate_register_url(session_id))
-            
-            # Set session cookie and redirect
-            self.send_response(302)
-            self.send_header('Location', register_url)
-            self.send_header('Set-Cookie', f'session_id={session_id}; HttpOnly; Path=/; SameSite=Lax')
-            self.end_headers()
+            state = secrets.token_urlsafe(32)
+            register_url = asyncio.run(oauth.generate_register_url(session_id, state))
+            self._start_sign_in(register_url, session_id, state)
             
         except Exception:
             logger.exception("Registration failed")
@@ -325,8 +327,12 @@ class OAuthHTTPRequestHandler(BaseHTTPRequestHandler):
                 self._send_error_response(400, "No session found")
                 return
             
+            # The state this browser was given at /login. Passed as it is, None
+            # included: a browser without the cookie didn't start this sign-in.
+            expected_state = self._get_cookie('kinde_state')
+
             oauth = get_oauth_manager()
-            result = asyncio.run(oauth.handle_callback(session_id, code, state))
+            result = asyncio.run(oauth.handle_callback(session_id, code, state, expected_state))
             
             # Show success page
             user_info = result['user']
@@ -443,8 +449,26 @@ class OAuthHTTPRequestHandler(BaseHTTPRequestHandler):
         """Handle 404 errors."""
         self._send_error_response(404, "Page not found")
     
+    def _start_sign_in(self, url: str, session_id: str, state: str):
+        """
+        Redirect to Kinde, saving the session and the sign-in's state in this browser.
+
+        The state cookie is what ties the callback to this browser. It is
+        single-use on the server and expires with the sign-in (one hour).
+        Add ``Secure`` to both cookies when serving over HTTPS.
+        """
+        self.send_response(302)
+        self.send_header('Location', url)
+        self.send_header('Set-Cookie', f'session_id={session_id}; HttpOnly; Path=/; SameSite=Lax')
+        self.send_header('Set-Cookie', f'kinde_state={state}; HttpOnly; Path=/; SameSite=Lax; Max-Age=3600')
+        self.end_headers()
+
     def _get_session_id_from_cookie(self) -> Optional[str]:
         """Extract session ID from cookie."""
+        return self._get_cookie('session_id')
+
+    def _get_cookie(self, name: str) -> Optional[str]:
+        """Read a cookie from the request, or None if it isn't there."""
         cookie_header = self.headers.get('Cookie', '')
         if not cookie_header:
             return None
@@ -452,8 +476,8 @@ class OAuthHTTPRequestHandler(BaseHTTPRequestHandler):
             import http.cookies as cookies
             jar = cookies.SimpleCookie()
             jar.load(cookie_header)
-            if 'session_id' in jar:
-                return jar['session_id'].value
+            if name in jar:
+                return jar[name].value
         except Exception:
             logger.debug("Failed to parse Cookie header", exc_info=True)
         return None

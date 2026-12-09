@@ -32,7 +32,7 @@ class SmartOAuth(BaseOAuth):
         except RuntimeError:
             return False
     
-    def _warn_async_context(self, method_name: str, async_method: Optional[str] = None):
+    def _warn_async_context(self, method_name: str, async_method: Optional[str] = None, arguments: str = ""):
         """Warn when using sync method in async context."""
         if not self._context_warning_shown:
             if async_method:
@@ -40,7 +40,7 @@ class SmartOAuth(BaseOAuth):
             else:
                 advice = (
                     "It can block the event loop; consider running it in a worker thread, "
-                    f"for example with asyncio.to_thread(oauth.{method_name})."
+                    f"for example with asyncio.to_thread(oauth.{method_name}{arguments})."
                 )
             warnings.warn(
                 f"Using sync method '{method_name}' in async context. {advice}",
@@ -69,7 +69,7 @@ class SmartOAuth(BaseOAuth):
     def get_tokens(self, user_id: str) -> Dict[str, Any]:
         """Get tokens for a user."""
         if self._is_async_context():
-            self._warn_async_context("get_tokens")
+            self._warn_async_context("get_tokens", arguments=", user_id")
         return self._sync_oauth.get_tokens(user_id)
     
     async def generate_auth_url(

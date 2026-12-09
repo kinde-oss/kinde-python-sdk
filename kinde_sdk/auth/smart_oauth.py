@@ -40,7 +40,7 @@ class SmartOAuth(BaseOAuth):
             else:
                 advice = (
                     "It can block the event loop; consider running it in a worker thread, "
-                    f"for example with asyncio.to_thread(oauth.{method_name}{arguments})."
+                    f"for example with 'await asyncio.to_thread(oauth.{method_name}{arguments})'."
                 )
             warnings.warn(
                 f"Using sync method '{method_name}' in async context. {advice}",

@@ -1,9 +1,12 @@
+import importlib
 from unittest.mock import AsyncMock, MagicMock, patch
 from urllib.parse import parse_qs, urlparse
 
 import pytest
 
 from kinde_sdk.auth.portals import PortalPage, PortalTab, Portals
+
+portals_module = importlib.import_module("kinde_sdk.auth.portals")
 
 
 def _portals_with_token(token="test-access-token"):
@@ -29,7 +32,10 @@ def _mock_client(response_json):
 async def _requested_query(**kwargs):
     portals = _portals_with_token()
     cm, client = _mock_client({"url": "https://example.kinde.com/portal_redirect?key=abc"})
-    with patch("kinde_sdk.auth.portals.httpx.AsyncClient", return_value=cm):
+    # Patch through the module object: kinde_sdk.auth also exports a
+    # `portals` instance, which a dotted patch target finds before the
+    # module on Python 3.10 and older.
+    with patch.object(portals_module.httpx, "AsyncClient", return_value=cm):
         result = await portals.generate_portal_url(
             "example.kinde.com", "https://myapp.com/return", **kwargs
         )

@@ -8,13 +8,34 @@ from kinde_sdk.core.framework.framework_factory import FrameworkFactory
 from kinde_sdk.auth.user_session import UserSession
 
 class PortalPage(str, Enum):
-    """Enum representing the different portal pages available."""
+    """Enum representing the different portal pages available.
+
+    ``ORGANIZATION_PAYMENT_DETAILS`` and ``PAYMENT_DETAILS`` are deprecated.
+    Kinde still accepts them and redirects to the Billing page on the
+    payment methods tab. Use ``ORGANIZATION_BILLING`` or ``BILLING``
+    together with a ``PortalTab`` instead.
+    """
     ORGANIZATION_DETAILS = "organization_details"
     ORGANIZATION_MEMBERS = "organization_members"
     ORGANIZATION_PLAN_DETAILS = "organization_plan_details"
-    ORGANIZATION_PAYMENT_DETAILS = "organization_payment_details"
+    ORGANIZATION_BILLING = "organization_billing"
+    ORGANIZATION_PAYMENT_DETAILS = "organization_payment_details"  # deprecated
     ORGANIZATION_PLAN_SELECTION = "organization_plan_selection"
+    BILLING = "billing"
+    PAYMENT_DETAILS = "payment_details"  # deprecated
+    PLAN_DETAILS = "plan_details"
+    PLAN_SELECTION = "plan_selection"
     PROFILE = "profile"
+
+
+class PortalTab(str, Enum):
+    """Tab of the Billing page to open.
+
+    Only applies when the page is ``ORGANIZATION_BILLING`` or ``BILLING``.
+    """
+    INVOICES = "invoices"
+    PAYMENT_METHODS = "payment_methods"
+    BILLING_INFORMATION = "billing_information"
 
 class Portals:
     def __init__(self):
@@ -59,14 +80,22 @@ class Portals:
             url = 'https://' + url
         return url.rstrip('/')
 
-    async def generate_portal_url(self, domain: str, return_url: str, sub_nav: PortalPage = PortalPage.PROFILE) -> Dict[str, str]:
+    async def generate_portal_url(
+        self,
+        domain: str,
+        return_url: str,
+        sub_nav: PortalPage = PortalPage.PROFILE,
+        tab: Optional[PortalTab] = None,
+    ) -> Dict[str, str]:
         """
         Generates a URL to the user portal.
-        
+
         Args:
             domain: The domain of the Kinde instance
             return_url: URL to redirect to after completing the portal flow
             sub_nav: Sub-navigation section to display (defaults to PortalPage.PROFILE)
+            tab: Billing page tab to open. Only used when sub_nav is
+                PortalPage.ORGANIZATION_BILLING or PortalPage.BILLING.
             
         Returns:
             Dict containing the URL to redirect to:
@@ -93,10 +122,14 @@ class Portals:
             raise Exception("generate_portal_url: return_url must be an absolute URL")
 
         sanitized_domain = self._sanitize_url(domain)
-        params = urllib.parse.urlencode({
-            'sub_nav': sub_nav.value,
-            'return_url': return_url
-        })
+        # The Account API reads this parameter as "subnav" (no underscore).
+        query = {
+            'subnav': PortalPage(sub_nav).value,
+            'return_url': return_url,
+        }
+        if tab is not None:
+            query['tab'] = PortalTab(tab).value
+        params = urllib.parse.urlencode(query)
         
         url = f"{sanitized_domain}/account_api/v1/portal_link?{params}"
         

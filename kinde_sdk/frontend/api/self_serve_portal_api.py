@@ -45,6 +45,7 @@ class SelfServePortalApi:
         self,
         subnav: Annotated[Optional[StrictStr], Field(description="The area of the portal you want the user to land on")] = None,
         return_url: Annotated[Optional[StrictStr], Field(description="The URL to redirect the user to after they have completed their actions in the portal.")] = None,
+        tab: Annotated[Optional[StrictStr], Field(description="The tab of the Billing page to open. Applies only when subnav is organization_billing or billing.")] = None,
         _request_timeout: Union[
             None,
             Annotated[StrictFloat, Field(gt=0)],
@@ -62,10 +63,12 @@ class SelfServePortalApi:
 
         Returns a link to the self-serve portal for the authenticated user. The user can use this link to manage their account, update their profile, and view their entitlements. 
 
-        :param subnav: The area of the portal you want the user to land on
+        :param subnav: The area of the portal you want the user to land on. organization_payment_details and payment_details are deprecated; use organization_billing or billing with tab.
         :type subnav: str
         :param return_url: The URL to redirect the user to after they have completed their actions in the portal.
         :type return_url: str
+        :param tab: The tab of the Billing page to open (invoices, payment_methods or billing_information). Applies only when subnav is organization_billing or billing, and is ignored otherwise.
+        :type tab: str
         :param _request_timeout: timeout setting for this request. If one
                                  number provided, it will be total request
                                  timeout. It can also be a pair (tuple) of
@@ -91,6 +94,7 @@ class SelfServePortalApi:
         _param = self._get_portal_link_serialize(
             subnav=subnav,
             return_url=return_url,
+            tab=tab,
             _request_auth=_request_auth,
             _content_type=_content_type,
             _headers=_headers,
@@ -118,6 +122,7 @@ class SelfServePortalApi:
         self,
         subnav: Annotated[Optional[StrictStr], Field(description="The area of the portal you want the user to land on")] = None,
         return_url: Annotated[Optional[StrictStr], Field(description="The URL to redirect the user to after they have completed their actions in the portal.")] = None,
+        tab: Annotated[Optional[StrictStr], Field(description="The tab of the Billing page to open. Applies only when subnav is organization_billing or billing.")] = None,
         _request_timeout: Union[
             None,
             Annotated[StrictFloat, Field(gt=0)],
@@ -135,10 +140,12 @@ class SelfServePortalApi:
 
         Returns a link to the self-serve portal for the authenticated user. The user can use this link to manage their account, update their profile, and view their entitlements. 
 
-        :param subnav: The area of the portal you want the user to land on
+        :param subnav: The area of the portal you want the user to land on. organization_payment_details and payment_details are deprecated; use organization_billing or billing with tab.
         :type subnav: str
         :param return_url: The URL to redirect the user to after they have completed their actions in the portal.
         :type return_url: str
+        :param tab: The tab of the Billing page to open (invoices, payment_methods or billing_information). Applies only when subnav is organization_billing or billing, and is ignored otherwise.
+        :type tab: str
         :param _request_timeout: timeout setting for this request. If one
                                  number provided, it will be total request
                                  timeout. It can also be a pair (tuple) of
@@ -164,6 +171,7 @@ class SelfServePortalApi:
         _param = self._get_portal_link_serialize(
             subnav=subnav,
             return_url=return_url,
+            tab=tab,
             _request_auth=_request_auth,
             _content_type=_content_type,
             _headers=_headers,
@@ -191,6 +199,7 @@ class SelfServePortalApi:
         self,
         subnav: Annotated[Optional[StrictStr], Field(description="The area of the portal you want the user to land on")] = None,
         return_url: Annotated[Optional[StrictStr], Field(description="The URL to redirect the user to after they have completed their actions in the portal.")] = None,
+        tab: Annotated[Optional[StrictStr], Field(description="The tab of the Billing page to open. Applies only when subnav is organization_billing or billing.")] = None,
         _request_timeout: Union[
             None,
             Annotated[StrictFloat, Field(gt=0)],
@@ -208,10 +217,12 @@ class SelfServePortalApi:
 
         Returns a link to the self-serve portal for the authenticated user. The user can use this link to manage their account, update their profile, and view their entitlements. 
 
-        :param subnav: The area of the portal you want the user to land on
+        :param subnav: The area of the portal you want the user to land on. organization_payment_details and payment_details are deprecated; use organization_billing or billing with tab.
         :type subnav: str
         :param return_url: The URL to redirect the user to after they have completed their actions in the portal.
         :type return_url: str
+        :param tab: The tab of the Billing page to open (invoices, payment_methods or billing_information). Applies only when subnav is organization_billing or billing, and is ignored otherwise.
+        :type tab: str
         :param _request_timeout: timeout setting for this request. If one
                                  number provided, it will be total request
                                  timeout. It can also be a pair (tuple) of
@@ -237,6 +248,7 @@ class SelfServePortalApi:
         _param = self._get_portal_link_serialize(
             subnav=subnav,
             return_url=return_url,
+            tab=tab,
             _request_auth=_request_auth,
             _content_type=_content_type,
             _headers=_headers,
@@ -259,6 +271,7 @@ class SelfServePortalApi:
         self,
         subnav,
         return_url,
+        tab,
         _request_auth,
         _content_type,
         _headers,
@@ -288,6 +301,10 @@ class SelfServePortalApi:
         if return_url is not None:
             
             _query_params.append(('return_url', return_url))
+            
+        if tab is not None:
+            
+            _query_params.append(('tab', tab))
             
         # process the header parameters
         # process the form parameters

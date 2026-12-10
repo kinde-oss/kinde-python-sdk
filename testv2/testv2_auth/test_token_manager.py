@@ -7,11 +7,17 @@ import jwt
 
 from kinde_sdk.auth.token_manager import TokenManager
 from kinde_sdk.auth.user_session import UserSession
+from testv2 import id_token_signing
 from testv2.id_token_signing import sign
 
 
 class TestTokenManagerExtended(unittest.TestCase):
     def setUp(self):
+        # Also patched by conftest under pytest; repeated here so the file runs
+        # with unittest too
+        patcher = patch("kinde_sdk.auth.token_manager.get_signing_key", id_token_signing.get_signing_key)
+        patcher.start()
+        self.addCleanup(patcher.stop)
         # Clear the singleton instances before each test
         TokenManager.reset_instances()
         

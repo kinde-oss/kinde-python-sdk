@@ -1002,7 +1002,8 @@ class OAuth:
 
         # The ID token's acr and auth_time decide has_authentication_context().
         # Before it is stored, check it was issued to this client, for this login.
-        self._validate_id_token(id_token, expected_nonce)
+        # Run in a thread: fetching Kinde's signing keys must not block the event loop.
+        await asyncio.to_thread(self._validate_id_token, id_token, expected_nonce)
         
         # Store tokens
         user_info = {

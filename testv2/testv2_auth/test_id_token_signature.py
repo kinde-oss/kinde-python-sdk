@@ -10,6 +10,7 @@ import base64
 import hashlib
 import hmac
 import json
+import threading
 import time
 
 import jwt
@@ -165,6 +166,19 @@ async def test_network_error_fetching_jwks_rejects_the_login(oauth, http):
     assert_rejected(oauth)
 
 
+async def test_key_lookup_runs_off_the_event_loop(oauth, http, monkeypatch):
+    threads = []
+
+    def lookup(jwks_url, kid):
+        threads.append(threading.get_ident())
+        return jwks_module.get_signing_key(jwks_url, kid)
+
+    monkeypatch.setattr("kinde_sdk.auth.oauth.get_signing_key", lookup)
+    await sign_in(oauth, http)
+
+    assert threads and threads[0] != threading.get_ident()
+
+
 # ---------------------------------------------------------------------------
 # The key cache itself
 
@@ -257,4 +271,49 @@ def test_failed_first_fetch_is_retried_after_a_pause(endpoint, clock):
     endpoint.status = 200
     clock[0] += jwks_module._JWKS_RETRY_SECONDS
     assert jwks_module.get_signing_key(JWKS_URL, id_token_signing.KID) is not None
+    assert endpoint.calls == 2
+
+
+def test_retry_pause_starts_when_a_slow_fetch_finishes(endpoint, clock):
+    # Kinde's JWKS endpoint is down and each request takes the full timeout
+    endpoint.status = 503
+    real_call = FakeJwksEndpoint.__call__
+
+    def slow(self, url, **kwargs):
+        clock[0] += 30
+        return real_call(self, url, **kwargs)
+
+    endpoint.__class__ = type("SlowEndpoint", (FakeJwksEndpoint,), {"__call__": slow})
+
+    with pytest.raises(jwks_module.JwksUnavailableError):
+        jwks_module.get_signing_key(JWKS_URL, id_token_signing.KID)
+    # A login that waited for that fetch doesn't start another one at once
+    with pytest.raises(jwks_module.JwksUnavailableError):
+        jwks_module.get_signing_key(JWKS_URL, id_token_signing.KID)
+    assert endpoint.calls == 1
+
+    clock[0] += jwks_module._JWKS_RETRY_SECONDS
+    with pytest.raises(jwks_module.JwksUnavailableError):
+        jwks_module.get_signing_key(JWKS_URL, id_token_signing.KID)
+    assert endpoint.calls == 2
+
+
+def test_unknown_kid_interval_starts_when_a_slow_fetch_finishes(endpoint, clock):
+    jwks_module.get_signing_key(JWKS_URL, id_token_signing.KID)
+    real_call = FakeJwksEndpoint.__call__
+
+    def slow(self, url, **kwargs):
+        clock[0] += 30
+        return real_call(self, url, **kwargs)
+
+    endpoint.__class__ = type("SlowEndpoint", (FakeJwksEndpoint,), {"__call__": slow})
+
+    with pytest.raises(jwks_module.UnknownSigningKeyError):
+        jwks_module.get_signing_key(JWKS_URL, "made-up")
+    assert endpoint.calls == 2
+
+    # 61 seconds after the fetch started, but only 31 after it finished
+    clock[0] += jwks_module._JWKS_UNKNOWN_KID_REFETCH_SECONDS - 29
+    with pytest.raises(jwks_module.UnknownSigningKeyError):
+        jwks_module.get_signing_key(JWKS_URL, "made-up")
     assert endpoint.calls == 2

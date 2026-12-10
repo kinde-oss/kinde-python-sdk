@@ -8,7 +8,25 @@ import requests
 from kinde_sdk.auth.oauth import OAuth
 from kinde_sdk.auth.token_manager import TokenManager
 from kinde_sdk.core.framework.null_framework import NullFramework
+from kinde_sdk.auth import jwks as jwks_module
+from testv2 import id_token_signing
 from testv2.step_up_helpers import FakeHttp
+
+
+@pytest.fixture(autouse=True)
+def kinde_signing_key(monkeypatch):
+    """
+    Verify ID tokens against the test signing key, not Kinde's JWKS.
+
+    Sign tokens with ``testv2.id_token_signing.sign()``. Tests of the JWKS
+    fetch itself put the real lookup back.
+    """
+    monkeypatch.setattr(
+        "kinde_sdk.auth.oauth.get_signing_key", id_token_signing.get_signing_key
+    )
+    jwks_module.reset_cache()
+    yield
+    jwks_module.reset_cache()
 
 
 @pytest.fixture

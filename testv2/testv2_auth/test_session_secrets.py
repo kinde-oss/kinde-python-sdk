@@ -10,6 +10,7 @@ from kinde_sdk.auth.oauth import OAuth
 from kinde_sdk.auth.token_manager import TokenManager
 from kinde_sdk.auth.user_session import UserSession
 from kinde_sdk.core.storage.storage_manager import StorageManager
+from testv2.id_token_signing import sign
 
 
 class TestClientSecretNotPersisted(unittest.TestCase):
@@ -48,10 +49,10 @@ class TestClientSecretNotPersisted(unittest.TestCase):
         state, nonce = query["state"][0], query["nonce"][0]
         token_data = {
             **self._token_data(),
-            "id_token": jwt.encode({
+            "id_token": sign({
                 "sub": "user_1", "nonce": nonce, "iss": "https://example.kinde.com",
                 "aud": ["secret_test_client"], "exp": int(time.time()) + 3600,
-            }, "key", algorithm="HS256"),
+            }),
         }
         with patch.object(OAuth, "exchange_code_for_tokens", AsyncMock(return_value=token_data)), \
                 patch("kinde_sdk.auth.oauth.helper_get_user_details", AsyncMock(return_value={})):

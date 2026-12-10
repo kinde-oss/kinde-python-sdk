@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+- **ID token signature**: the OAuth callback now verifies the ID token's signature (RS256) against
+  Kinde's public keys from `{KINDE_HOST}/.well-known/jwks`, as well as its issuer, audience, expiry
+  and nonce. The keys are cached for an hour. If they can't be fetched and none are cached, the
+  login fails with `KindeLoginException` instead of going ahead unverified. `pyjwt[crypto]` (which
+  installs `cryptography`) is now required.
+
 ## [2.5.0] - 2026-12-08
 
 ### Breaking

@@ -8,10 +8,19 @@ from kinde_sdk.auth.user_session import UserSession
 from kinde_sdk.auth.token_manager import TokenManager
 from kinde_sdk.core.storage.storage_interface import StorageInterface
 from kinde_sdk.core.storage.storage_manager import StorageManager
+from testv2 import id_token_signing
+from testv2.id_token_signing import sign
+
+KINDE_HOST = "https://example.kinde.com"
 
 
 class TestUserSession(unittest.TestCase):
     def setUp(self):
+        # Also patched by conftest under pytest; repeated here so the file runs
+        # with unittest too
+        patcher = patch("kinde_sdk.auth.token_manager.get_signing_key", id_token_signing.get_signing_key)
+        patcher.start()
+        self.addCleanup(patcher.stop)
         # Clear token manager instances
         TokenManager._instances = {}
         
@@ -59,6 +68,10 @@ class TestUserSession(unittest.TestCase):
         
         # Set up user info and token data
         self.user_id = "test_user_id"
+        # Claims are verified against the configured Kinde host
+        patcher = patch.dict(UserSession.client_hosts, {"test_client_id": KINDE_HOST})
+        patcher.start()
+        self.addCleanup(patcher.stop)
         self.user_info = {
             "client_id": "test_client_id",
             "client_secret": "test_client_secret",
@@ -237,6 +250,7 @@ class TestUserSession(unittest.TestCase):
 
     STEPPED_UP_TOKENS = {
         "access_token": "stepped_up_access_token",
+        "id_token": sign({"sub": "user123", "acr": "mfa", "iss": KINDE_HOST, "aud": "test_client_id"}),
         "refresh_token": "stepped_up_refresh_token",
         "expires_at": time.time() + 3600,
         "id_token_claims": {"sub": "user123", "acr": "mfa"},
@@ -279,7 +293,7 @@ class TestUserSession(unittest.TestCase):
         # Another worker handled a step-up callback for this session
         self._store_tokens_from_another_process({
             "access_token": "stepped_up_access_token",
-            "id_token": "stepped_up_id_token",
+            "id_token": self.STEPPED_UP_TOKENS["id_token"],
             "refresh_token": "stepped_up_refresh_token",
             "expires_at": time.time() + 3600,
             "id_token_claims": {"sub": "user123", "acr": "mfa"},

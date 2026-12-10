@@ -6,10 +6,18 @@ import threading
 import jwt
 
 from kinde_sdk.auth.token_manager import TokenManager
+from kinde_sdk.auth.user_session import UserSession
+from testv2 import id_token_signing
+from testv2.id_token_signing import sign
 
 
 class TestTokenManagerExtended(unittest.TestCase):
     def setUp(self):
+        # Also patched by conftest under pytest; repeated here so the file runs
+        # with unittest too
+        patcher = patch("kinde_sdk.auth.token_manager.get_signing_key", id_token_signing.get_signing_key)
+        patcher.start()
+        self.addCleanup(patcher.stop)
         # Clear the singleton instances before each test
         TokenManager.reset_instances()
         
@@ -291,16 +299,15 @@ class TestTokenManagerExtended(unittest.TestCase):
             self.assertNotIn("client_secret", kwargs["data"])
 
     def test_get_claims(self):
-        """Test get_claims method"""
+        """Test get_claims returns the verified claims of the token"""
         # Initially should be empty
         self.assertEqual(self.token_manager.get_claims(), {})
-        
-        # Set claims
-        test_claims = {"sub": "123", "name": "Test User"}
-        self.token_manager.tokens = {"access_token_claims": test_claims}
-        
-        # Now should return the claims
-        self.assertEqual(self.token_manager.get_claims(), test_claims)
+
+        test_claims = {"sub": "123", "name": "Test User", "iss": "https://example.kinde.com"}
+        self.token_manager.tokens = {"access_token": sign(test_claims)}
+
+        with patch.dict(UserSession.client_hosts, {"test_client_id": "https://example.kinde.com"}):
+            self.assertEqual(self.token_manager.get_claims(), test_claims)
 
     def test_set_tokens_with_valid_id_token(self):
         """Test set_tokens with a valid ID token that can be decoded"""

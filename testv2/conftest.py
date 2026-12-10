@@ -21,9 +21,8 @@ def kinde_signing_key(monkeypatch):
     Sign tokens with ``testv2.id_token_signing.sign()``. Tests of the JWKS
     fetch itself put the real lookup back.
     """
-    monkeypatch.setattr(
-        "kinde_sdk.auth.oauth.get_signing_key", id_token_signing.get_signing_key
-    )
+    for module in ("kinde_sdk.auth.oauth", "kinde_sdk.auth.token_manager"):
+        monkeypatch.setattr(f"{module}.get_signing_key", id_token_signing.get_signing_key)
     jwks_module.reset_cache()
     yield
     jwks_module.reset_cache()

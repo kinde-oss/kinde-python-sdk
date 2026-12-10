@@ -65,9 +65,11 @@ class _JwksCache:
                 self._last_unknown_kid_fetch is None
                 or now - self._last_unknown_kid_fetch >= _JWKS_UNKNOWN_KID_REFETCH_SECONDS
             ):
-                # Kinde may have rotated its keys since they were fetched
-                self._last_unknown_kid_fetch = now
+                # Kinde may have rotated its keys since they were fetched.
+                # The interval starts when the fetch finishes: a slow fetch
+                # mustn't let the next caller start another one at once.
                 self._refresh(now)
+                self._last_unknown_kid_fetch = time.monotonic()
 
             if self._fetched_at is None:
                 raise JwksUnavailableError("Kinde's signing keys could not be fetched")
@@ -79,8 +81,13 @@ class _JwksCache:
         return self._last_attempt is None or now - self._last_attempt >= _JWKS_RETRY_SECONDS
 
     def _refresh(self, now: float) -> None:
-        """Fetch the keys. A failed fetch keeps the keys already cached."""
-        self._last_attempt = now
+        """
+        Fetch the keys. A failed fetch keeps the keys already cached.
+
+        The retry pause is measured from when the fetch finishes, so callers
+        that waited for a slow fetch that failed don't each start another.
+        The keys' age is measured from ``now``, before the fetch.
+        """
         try:
             keys = self._fetch()
         except JwksUnavailableError as e:
@@ -89,6 +96,8 @@ class _JwksCache:
             else:
                 logger.warning("Could not refresh Kinde's signing keys, using cached keys: %s", e)
             return
+        finally:
+            self._last_attempt = time.monotonic()
         self._keys = keys
         self._fetched_at = now
 

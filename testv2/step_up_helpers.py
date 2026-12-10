@@ -11,9 +11,10 @@ from urllib.parse import parse_qs, urlparse
 
 import jwt
 
+from testv2.id_token_signing import jwks, sign
+
 HOST = "https://test.kinde.com"
 CLIENT_ID = "test_client_id"
-JWT_KEY = "k" * 32
 
 ENDPOINTS = {
     "authorization_endpoint": f"{HOST}/oauth2/auth",
@@ -26,11 +27,13 @@ WITHOUT_STEP_UP = dict(ENDPOINTS)
 
 
 class FakeHttp:
-    """Stands in for ``requests``: serves discovery and the token endpoint."""
+    """Stands in for ``requests``: serves discovery, the JWKS and the token endpoint."""
 
     def __init__(self):
         self.discovery = WITH_STEP_UP
         self.discovery_status = 200
+        self.jwks = jwks()
+        self.jwks_status = 200
         self.token_responses = []
         # The nonce of the authorization request in progress. Kinde ties it to
         # the code it issues; the ``http`` fixture records it here.
@@ -39,10 +42,15 @@ class FakeHttp:
         self.post = MagicMock(side_effect=self._post)
 
     def _get(self, url, **kwargs):
+        response = MagicMock()
+        if url == f"{HOST}/.well-known/jwks":
+            # Only reached by tests that put the real key lookup back
+            response.status_code = self.jwks_status
+            response.json.return_value = self.jwks
+            return response
         assert (
             url == f"{HOST}/.well-known/openid-configuration"
         ), f"unexpected GET {url}"
-        response = MagicMock()
         response.status_code = self.discovery_status
         response.json.return_value = self.discovery
         return response
@@ -64,9 +72,7 @@ class FakeHttp:
             return
         claims = jwt.decode(tokens["id_token"], options={"verify_signature": False})
         if "nonce" not in claims:
-            tokens["id_token"] = jwt.encode(
-                {**claims, "nonce": self.nonce}, JWT_KEY, algorithm="HS256"
-            )
+            tokens["id_token"] = sign({**claims, "nonce": self.nonce})
 
     @property
     def token_requests(self):
@@ -74,7 +80,7 @@ class FakeHttp:
 
 
 def make_jwt(**claims):
-    return jwt.encode({"sub": "kp_user", **claims}, JWT_KEY, algorithm="HS256")
+    return sign({"sub": "kp_user", **claims})
 
 
 def token_response(

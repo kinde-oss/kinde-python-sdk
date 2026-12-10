@@ -207,10 +207,14 @@ provider. Access and refresh tokens are never put in URLs.
 **Callback validation.** The `/callback` route only accepts a callback for a login started by
 this SDK in the same session: the `state` parameter is required and must match, and the ID
 token's `nonce` must match the one sent with the authorization request. Both are single-use.
-As a consequence:
+The ID token's signature is verified (RS256) against Kinde's public keys from
+`{KINDE_HOST}/.well-known/jwks`, which are cached for an hour and shared by every client in the
+process. As a consequence:
 
 - callbacks without a `state` parameter are rejected with HTTP 400;
-- logins must request the `openid` scope (the SDK default) so that an ID token is returned.
+- logins must request the `openid` scope (the SDK default) so that an ID token is returned;
+- the server must be able to reach `{KINDE_HOST}/.well-known/jwks`. If the keys can't be
+  fetched and none are cached, the login is rejected rather than accepted unverified.
 
 **Errors and logs.** Callback failures return a generic HTTP 400 message; details such as the
 token endpoint's response body are never echoed to the browser or written to the logs. The SDK
@@ -639,7 +643,7 @@ except UnmetAuthenticationRequirementsError as e:
 - **More than one worker process.** Tokens are saved in the session with a revision, and every worker follows the newest one: a step-up handled by one worker is picked up by the others, and refreshed tokens are saved. This needs a session store that every worker shares (for Flask, the same `SECRET_KEY` and session backend).
 - **Overlapping requests.** Session backends save a request's whole session when it ends, so a request that began before a step-up can write the old tokens back. A worker that has the newer tokens ignores that and repairs the session on its next request. The same goes for a token refresh that was started before a step-up, or before a later sign-in, and finished after it: its tokens rank below the newer authorization, so a worker that has the newer one keeps it and repairs the session in the same way. A worker that has never seen the session (another process, or after a restart) trusts what it reads, so in that window it can still see the old tokens and ask for the step-up again.
 - **`auth_time` comes from the ID token.** `amr` is informational. `has_authentication_context()` decides on `acr` and `auth_time` only. An `auth_time` more than a minute in the future is invalid and meets no `max_age`. The ID token is only trusted when its `sub` matches the access token's.
-- **The callback checks the ID token.** Before the tokens are stored, the ID token's audience, issuer, expiry and nonce are checked against this client and this login. A token that fails raises `KindeLoginException` and nothing is stored.
+- **The callback checks the ID token.** Before the tokens are stored, the ID token's signature, audience, issuer, expiry and nonce are checked against this client and this login. A token that fails raises `KindeLoginException` and nothing is stored.
 - **What `mfa` asserts.** `acr: "mfa"` means two factors were accepted under your MFA policy. It does not assert that they are independent: a social sign-in followed by a one-time code to the same mailbox proves one channel twice. `phr` is the stronger value, because a phishing site can't use a passkey. For payments and regulated workloads, assess factor independence, enrolment and recovery against your own configuration rather than relying on `acr` alone.
 - **APIs.** `kinde_sdk.has_authentication_context(claims, acr="mfa", max_age=300)` is the same check as a pure function, for the claims of an access token you have verified yourself. A `require_authentication_context` dependency/decorator that answers with the RFC 9470 `401` challenge is planned as a follow-up.
 

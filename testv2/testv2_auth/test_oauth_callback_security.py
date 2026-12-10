@@ -27,6 +27,7 @@ from kinde_sdk.auth.oauth import OAuth
 from kinde_sdk.core.exceptions import KindeLoginException
 from kinde_sdk.core.framework.framework_factory import FrameworkFactory
 from kinde_sdk.core.storage.storage_manager import StorageManager
+from testv2.id_token_signing import sign
 
 CLIENT_ID = "test_client_id"
 REDIRECT_URI = "http://localhost/callback"
@@ -38,9 +39,7 @@ def _id_token(**claims):
     payload.update(claims)
     # A claim passed as None is left out of the token
     payload = {k: v for k, v in payload.items() if v is not None}
-    # Signature is irrelevant here: the SDK doesn't verify the ID token's
-    # signature (the token comes straight from the token endpoint).
-    return jwt.encode(payload, "test-secret-key-of-sufficient-length-123", algorithm="HS256")
+    return sign(payload)
 
 
 def _token_response(id_token=None, include_id_token=True):

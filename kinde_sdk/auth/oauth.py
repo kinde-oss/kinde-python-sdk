@@ -16,6 +16,7 @@ from kinde_sdk.core.framework.framework_factory import FrameworkFactory
 from .config_loader import load_config
 from .enums import IssuerRouteTypes, PromptTypes
 from .login_options import LoginOptions
+from .jwks import JwksUnavailableError, UnknownSigningKeyError, get_signing_key
 from kinde_sdk.core.helpers import REQUEST_TIMEOUT, generate_random_string, generate_pkce_pair, get_user_details as helper_get_user_details, get_user_details_sync
 from kinde_sdk.core.exceptions import (
     KindeConfigurationException,
@@ -1001,7 +1002,8 @@ class OAuth:
 
         # The ID token's acr and auth_time decide has_authentication_context().
         # Before it is stored, check it was issued to this client, for this login.
-        self._validate_id_token(id_token, expected_nonce)
+        # Run in a thread: fetching Kinde's signing keys must not block the event loop.
+        await asyncio.to_thread(self._validate_id_token, id_token, expected_nonce)
         
         # Store tokens
         user_info = {
@@ -1042,27 +1044,44 @@ class OAuth:
         """
         Check that an ID token from the callback belongs to this login.
 
-        The signature isn't verified: the token comes straight from the token
-        endpoint over TLS. OpenID Connect still requires the audience, expiry
-        and issuer to be checked, and the nonce to match the one that was sent
-        with the authorization request.
+        The signature is verified (RS256) against Kinde's public keys from
+        ``{host}/.well-known/jwks``, which are cached between logins. The
+        audience, expiry and issuer are checked, and the nonce must match the
+        one that was sent with the authorization request.
 
         handle_redirect() rejects a response without an ID token before calling
         this, so a missing token is only tolerated for other callers.
 
         Raises:
-            KindeLoginException: If the token is malformed or expired, was
-                issued to another client or by another issuer, or doesn't
-                carry the nonce of this login.
+            KindeLoginException: If the token is malformed, unsigned, signed
+                with a key that isn't Kinde's, or expired; was issued to
+                another client or by another issuer; doesn't carry the nonce
+                of this login; or if Kinde's keys can't be fetched (the login
+                is rejected rather than accepted unverified).
         """
         if not id_token:
             return
 
         try:
+            kid = jwt.get_unverified_header(id_token).get("kid")
+            if not kid:
+                raise jwt.InvalidTokenError("ID token header has no kid")
+            signing_key = get_signing_key(f"{str(self.host).rstrip('/')}/.well-known/jwks", kid)
+        except JwksUnavailableError as e:
+            self._logger.error("Could not fetch Kinde's signing keys to verify the ID token")
+            raise KindeLoginException(
+                "Could not verify the ID token: Kinde's signing keys are unavailable"
+            ) from e
+        except (jwt.PyJWTError, UnknownSigningKeyError) as e:
+            self._logger.error("Invalid ID token: %s", type(e).__name__)
+            raise KindeLoginException("Invalid ID token") from e
+
+        try:
             claims = jwt.decode(
                 id_token,
+                signing_key,
+                algorithms=["RS256"],
                 options={
-                    "verify_signature": False,
                     "verify_aud": True,
                     "verify_exp": True,
                     "require": ["iss", "aud", "exp"],

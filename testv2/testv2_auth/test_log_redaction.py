@@ -18,7 +18,6 @@ import time
 from unittest.mock import AsyncMock, MagicMock, patch
 from urllib.parse import parse_qs, urlparse
 
-import jwt
 import pytest
 
 from kinde_sdk.auth.api_options import ApiOptions
@@ -27,19 +26,19 @@ from kinde_sdk.auth.token_manager import TokenManager
 from kinde_sdk.core.exceptions import KindeTokenException
 from kinde_sdk.core.framework.framework_factory import FrameworkFactory
 from kinde_sdk.core.storage.storage_manager import StorageManager
+from testv2.id_token_signing import sign
 
 CLIENT_ID = "redaction_client_id"
 CLIENT_SECRET = "SECRET-client-secret-9f2c"
 AUTH_CODE = "SECRET-auth-code-71bd"
 REDIRECT_URI = "http://localhost/callback"
 HOST = "https://example.kinde.com"
-JWT_KEY = "test-secret-key-of-sufficient-length-123"
 # Something a token endpoint might reflect back in an error body
 REFLECTED = "SECRET-reflected-body-4e1a"
 
 
 def _jwt(**claims):
-    return jwt.encode(claims, JWT_KEY, algorithm="HS256")
+    return sign(claims)
 
 
 class Tokens:

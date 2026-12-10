@@ -12,7 +12,6 @@ import threading
 import time
 from unittest.mock import MagicMock
 
-import jwt
 import pytest
 import requests
 
@@ -41,6 +40,7 @@ from kinde_sdk.core.exceptions import (
 )
 from kinde_sdk.core.framework.null_framework import NullFramework
 from kinde_sdk.core.storage.storage_manager import StorageManager
+from testv2.id_token_signing import sign
 from testv2.step_up_helpers import (
     CLIENT_ID,
     HOST,
@@ -113,7 +113,7 @@ def stored_state():
 
 
 def jwt_encode(claims):
-    return jwt.encode(claims, "k" * 32, algorithm="HS256")
+    return sign(claims)
 
 
 # ---------------------------------------------------------------------------

@@ -13,6 +13,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and nonce. The keys are cached for an hour. If they can't be fetched and none are cached, the
   login fails with `KindeLoginException` instead of going ahead unverified. `pyjwt[crypto]` (which
   installs `cryptography`) is now required.
+- **Token claims**: `get_claims()` (and so permission, role, feature flag and step-up checks) now
+  returns only claims from a token whose signature and issuer are verified. The ID token's audience
+  is checked too; expiry is left to the refresh. Claims saved in the session next to the tokens are
+  no longer trusted. If a token can't be verified, or no Kinde host is configured, it has no claims
+  and those checks deny.
 
 ## [2.5.0] - 2026-12-08
 

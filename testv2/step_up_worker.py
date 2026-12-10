@@ -41,9 +41,7 @@ def _fake_kinde(worker_name, token_requests):
         if nonce:
             id_claims["nonce"] = nonce
         return {
-            "access_token": jwt.encode(
-                {**claims, "jti": f"access-{label}"}, "k" * 32, algorithm="HS256"
-            ),
+            "access_token": sign({**claims, "iss": HOST, "jti": f"access-{label}"}),
             "id_token": sign(id_claims),
             "refresh_token": refresh_token,
             "expires_in": 3600,
@@ -110,7 +108,10 @@ def run(worker_name, connection, session_dir):
     from testv2 import id_token_signing
 
     oauth_module.helper_get_user_details = AsyncMock(return_value={"id": "kp_user"})
+    import kinde_sdk.auth.token_manager as token_manager_module
+
     oauth_module.get_signing_key = id_token_signing.get_signing_key
+    token_manager_module.get_signing_key = id_token_signing.get_signing_key
 
     app = Flask(__name__)
     app.testing = True

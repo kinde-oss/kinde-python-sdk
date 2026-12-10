@@ -192,6 +192,12 @@ requests. During a login it also holds the OAuth `state`, the `nonce` and the PK
 `code_verifier` until the callback consumes them. The `client_secret` is never written to the
 session: it is held in process memory only.
 
+The decoded claims saved in the session aren't trusted when it's read back. Permission, role,
+feature flag and step-up checks use claims from the tokens themselves, after their signature is
+verified against Kinde's public keys and their issuer is checked against the configured host (the
+`OAuth` client's host, or `KINDE_HOST`). A token that can't be verified, including when Kinde's
+keys can't be fetched, has no claims, so those checks deny. The user stays signed in.
+
 Because those values are bearer credentials, keep the session data on the server:
 
 - **Flask**: the integration configures Flask-Session with `SESSION_TYPE=filesystem` by default.

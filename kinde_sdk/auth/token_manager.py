@@ -1,3 +1,4 @@
+import os
 import time
 import requests
 import threading
@@ -6,6 +7,7 @@ from typing import Any, Callable, Dict, Optional
 import jwt
 
 from kinde_sdk.core.helpers import REQUEST_TIMEOUT
+from .jwks import JwksUnavailableError, UnknownSigningKeyError, get_signing_key
 
 class TokenManager:
     _instances = {}
@@ -52,6 +54,9 @@ class TokenManager:
         # UserSession: one user can be signed in on several devices, and all
         # of them share this token manager.
         self.device_id = None
+        # Claims whose signature has been verified, per token type, as
+        # (token, claims). See get_claims().
+        self._verified_claims: Dict[str, tuple] = {}
         self.initialized = True
 
     def set_force_api(self, force_api: bool):
@@ -237,30 +242,86 @@ class TokenManager:
         return self.tokens.get("id_token")
         
     def get_claims(self, token_type: str = "access_token"):
-        """Get the claims from the specified token type.
-        
+        """Get the verified claims of the specified token type.
+
+        The token's signature is verified (RS256) against Kinde's public keys,
+        and its issuer must be the configured Kinde host. An ID token must also
+        be issued to this client. Expiry isn't checked here: get_access_token()
+        refreshes an expired token. Tokens restored from session storage are
+        verified the same way, so claims saved alongside them are never trusted.
+
         Args:
-            token_type (str): The type of token to get claims from. 
+            token_type (str): The type of token to get claims from.
                             Valid values are "access_token" or "id_token".
-                            
+
         Returns:
-            dict: The claims from the specified token, or empty dict if not available.
+            dict: The verified claims, or an empty dict if the token is missing
+            or can't be verified (permission and role checks then deny).
         """
         # Validate token type
         valid_token_types = ["access_token", "id_token"]
         if token_type not in valid_token_types:
             logging.warning(f"Invalid token_type '{token_type}'. Valid types are: {valid_token_types}")
             return {}
-        
-        # Use f-string for safer string formatting
-        claims_key = f"{token_type}_claims"
-        claims = self.tokens.get(claims_key, {})
-        
-        if not claims:
+
+        token = self.tokens.get(token_type)
+        if not token:
             logging.warning(f"No claims available for token type: {token_type}")
-            
+            return {}
+
+        cached = self._verified_claims.get(token_type)
+        if cached is not None and cached[0] == token:
+            return cached[1]
+
+        claims = self._verify_claims(token, token_type)
+        if claims:
+            self._verified_claims[token_type] = (token, claims)
         return claims
-    
+
+    def _kinde_host(self) -> Optional[str]:
+        """The configured Kinde host: the OAuth client's, then KINDE_HOST."""
+        # Imported here: user_session imports this module
+        from .user_session import UserSession
+
+        host = UserSession.client_hosts.get(self.client_id) or os.getenv("KINDE_HOST")
+        return str(host).strip().rstrip("/") if host else None
+
+    def _verify_claims(self, token: str, token_type: str) -> Dict[str, Any]:
+        """Decode ``token`` with its signature and issuer verified, or return {}."""
+        host = self._kinde_host()
+        if not host:
+            logging.warning(
+                "Can't verify the %s: no Kinde host is configured (set KINDE_HOST)", token_type
+            )
+            return {}
+        try:
+            kid = jwt.get_unverified_header(token).get("kid")
+            if not kid:
+                raise jwt.InvalidTokenError("token header has no kid")
+            key = get_signing_key(f"{host}/.well-known/jwks", kid)
+            is_id_token = token_type == "id_token"
+            claims = jwt.decode(
+                token,
+                key,
+                algorithms=["RS256"],
+                audience=self.client_id if is_id_token else None,
+                options={
+                    "verify_exp": False,
+                    "verify_aud": is_id_token,
+                    "require": ["iss"],
+                },
+            )
+        except JwksUnavailableError:
+            logging.warning("Can't verify the %s: Kinde's signing keys are unavailable", token_type)
+            return {}
+        except (jwt.PyJWTError, UnknownSigningKeyError) as e:
+            logging.warning("The %s failed verification: %s", token_type, type(e).__name__)
+            return {}
+        if str(claims["iss"]).rstrip("/") != host:
+            logging.warning("The %s was not issued by the configured Kinde host", token_type)
+            return {}
+        return claims
+
     def get_claim(self, key: str, token_type: str = "access_token"):
         """Get a specific claim from the specified token type.
         

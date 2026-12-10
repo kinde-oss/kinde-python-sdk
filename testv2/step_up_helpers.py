@@ -88,7 +88,7 @@ def token_response(
 ):
     """A token endpoint response. ``label`` makes each token distinguishable."""
     response = {
-        "access_token": make_jwt(jti=f"access-{label}", **(access_claims or {})),
+        "access_token": make_jwt(iss=HOST, jti=f"access-{label}", **(access_claims or {})),
         "expires_in": 3600,
     }
     if id_token:

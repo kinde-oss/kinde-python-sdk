@@ -11,7 +11,12 @@ import threading
 from unittest.mock import patch, Mock, MagicMock
 import requests
 
-from kinde_sdk.management.exceptions import ApiException, ServiceException, UnauthorizedException
+from kinde_sdk.management.exceptions import (
+    ApiException,
+    NotFoundException,
+    ServiceException,
+    UnauthorizedException,
+)
 from kinde_sdk.management.management_token_manager import ManagementTokenManager
 
 
@@ -217,7 +222,10 @@ class TestManagementTokenManager:
         assert manager.tokens["access_token"] == "new_access_token"
         assert manager.tokens["expires_at"] == 2000 + 3600
     
-    @pytest.mark.parametrize("status, expected", [(401, UnauthorizedException), (503, ServiceException)])
+    @pytest.mark.parametrize(
+        "status, expected",
+        [(401, UnauthorizedException), (404, NotFoundException), (503, ServiceException)],
+    )
     @patch('kinde_sdk.management.management_token_manager.requests.post')
     def test_request_new_token_failure_is_an_api_exception(self, mock_post, status, expected):
         """Test that a rejected token request raises what `except ApiException` catches."""
@@ -234,6 +242,24 @@ class TestManagementTokenManager:
         assert type(exc_info.value) is expected
         assert exc_info.value.status == status
         assert "Token request failed for domain test.kinde.com" in exc_info.value.reason
+
+    @patch('kinde_sdk.management.management_token_manager.requests.post')
+    def test_request_new_token_failure_names_the_oauth_error_only(self, mock_post):
+        """Test that Kinde's error code is reported, but not the rest of the response body."""
+        manager = ManagementTokenManager("test.kinde.com", "client_id", "wrong_secret")
+        mock_response = Mock(status_code=401, text='{"error": "invalid_client", "error_description": "bad wrong_secret"}')
+        mock_response.json.return_value = {"error": "invalid_client", "error_description": "bad wrong_secret"}
+        mock_response.raise_for_status.side_effect = requests.exceptions.HTTPError(
+            "401 Client Error", response=mock_response
+        )
+        mock_post.return_value = mock_response
+
+        with pytest.raises(UnauthorizedException) as exc_info:
+            manager.request_new_token()
+
+        assert exc_info.value.reason.endswith("(invalid_client)")
+        assert exc_info.value.body is None
+        assert "wrong_secret" not in str(exc_info.value)
 
     @patch('kinde_sdk.management.management_token_manager.requests.post')
     def test_request_new_token_without_a_response_has_status_zero(self, mock_post):

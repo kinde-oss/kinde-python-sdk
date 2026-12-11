@@ -21,11 +21,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   a rejected code exchange). Each standalone sign-in is now stored under its own state and expires
   after an hour. Flask and FastAPI are unchanged: there the values live in each browser's session.
 - **Management API token errors**: a failed token or introspection request raised a bare
-  `Exception`. It now raises `kinde_sdk.management.exceptions.ApiException` (or its
-  `UnauthorizedException`, `BadRequestException`, `ForbiddenException` or `ServiceException`
-  subclass, by HTTP status; `status` is `0` for a timeout or connection error), so the same
-  `except ApiException` covers credentials and API calls. `except Exception` still catches it.
-  The original `requests` error is chained in every case, including timeouts.
+  `Exception`. It now raises `kinde_sdk.management.exceptions.ApiException`, or the subclass the
+  API client uses for that HTTP status (`UnauthorizedException`, `NotFoundException` and so on;
+  `status` is `0` for a timeout or connection error), so the same `except ApiException` covers
+  credentials and API calls. The reason includes Kinde's OAuth error code, such as
+  `invalid_client`; the rest of the response body is not included. `except Exception` still
+  catches it, and the original `requests` error is chained in every case, including timeouts.
 - **SmartOAuth**: the warning for a sync method called from async code suggested
   `<method>_async`, which exists only for `get_user_info`. Other methods now get advice that works.
   The warning is now a `RuntimeWarning`, which Python shows by default, not a `DeprecationWarning`.

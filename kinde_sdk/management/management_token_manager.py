@@ -14,10 +14,39 @@ import sys
 from kinde_sdk.management.exceptions import (
     ApiException,
     BadRequestException,
+    ConflictException,
     ForbiddenException,
+    NotFoundException,
     ServiceException,
     UnauthorizedException,
+    UnprocessableEntityException,
 )
+
+# The same classes the Management API client raises for these statuses
+_ERROR_CLASSES = {
+    400: BadRequestException,
+    401: UnauthorizedException,
+    403: ForbiddenException,
+    404: NotFoundException,
+    409: ConflictException,
+    422: UnprocessableEntityException,
+}
+
+
+def _oauth_error_code(response: Any) -> Optional[str]:
+    """
+    The standard OAuth ``error`` code (RFC 6749 5.2) of a failed response, such
+    as ``invalid_client``. Nothing else of the body is kept: the raw body and
+    ``error_description`` may reflect request data.
+    """
+    try:
+        body = response.json()
+    except Exception:
+        return None
+    error = body.get("error") if isinstance(body, dict) else None
+    if isinstance(error, str) and error.replace("_", "").isalnum() and len(error) <= 64:
+        return error
+    return None
 
 
 def _token_request_error(message: str, error: Optional[Exception] = None) -> ApiException:
@@ -25,20 +54,17 @@ def _token_request_error(message: str, error: Optional[Exception] = None) -> Api
     The exception for a failed request to Kinde's token or introspection
     endpoint: the same classes the Management API client raises, so one
     ``except ApiException`` covers both. ``status`` is the HTTP status, or 0
-    when there was no response (a timeout or a connection error).
+    when there was no response (a timeout or a connection error). Kinde's
+    OAuth error code, when there is one, is added to the reason.
     """
     response = getattr(error, "response", None)
     status = getattr(response, "status_code", None) or 0
-    if status == 400:
-        error_class = BadRequestException
-    elif status == 401:
-        error_class = UnauthorizedException
-    elif status == 403:
-        error_class = ForbiddenException
-    elif 500 <= status <= 599:
-        error_class = ServiceException
-    else:
-        error_class = ApiException
+    error_class = _ERROR_CLASSES.get(status)
+    if error_class is None:
+        error_class = ServiceException if 500 <= status <= 599 else ApiException
+    code = _oauth_error_code(response) if response is not None else None
+    if code:
+        message = f"{message} ({code})"
     return error_class(status=status, reason=message)
 
 class SDKTracker:

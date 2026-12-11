@@ -154,6 +154,32 @@ class TestSmartOAuthWarningBehavior:
             assert "is_authenticated" in call_args
     
     @pytest.mark.asyncio
+    async def test_warning_only_suggests_methods_that_exist(self, mock_sync_oauth, mock_async_oauth):
+        """Test that the warning names an async method only where the class has one."""
+        for method, args in (("is_authenticated", ()), ("get_user_info", ()), ("get_tokens", ("user_123",))):
+            with patch('kinde_sdk.auth.smart_oauth.OAuth', return_value=mock_sync_oauth), \
+                 patch('kinde_sdk.auth.smart_oauth.AsyncOAuth', return_value=mock_async_oauth):
+                smart_oauth = SmartOAuth(
+                    client_id="test_client_id",
+                    client_secret="test_client_secret",
+                    redirect_uri="https://test.com/callback",
+                )
+            with patch('warnings.warn') as mock_warn:
+                getattr(smart_oauth, method)(*args)
+            message = mock_warn.call_args[0][0]
+            # A category Python shows by default; nothing here is deprecated
+            assert mock_warn.call_args[0][1] is RuntimeWarning
+
+            for suggested in [word.strip("'.") for word in message.split() if word.strip("'.").endswith("_async")]:
+                assert hasattr(SmartOAuth, suggested), message
+            assert ("get_user_info_async" in message) == (method == "get_user_info")
+            # The example is a call that works: get_tokens needs its user_id
+            if method == "is_authenticated":
+                assert "await asyncio.to_thread(oauth.is_authenticated)" in message
+            if method == "get_tokens":
+                assert "await asyncio.to_thread(oauth.get_tokens, user_id)" in message
+
+    @pytest.mark.asyncio
     async def test_warning_only_shown_once(self, smart_oauth, mock_sync_oauth):
         """Test that warning is only shown once per instance."""
         with patch('warnings.warn') as mock_warn:

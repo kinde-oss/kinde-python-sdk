@@ -335,9 +335,10 @@ class TestNullFrameworkOAuthIntegration(unittest.TestCase):
         self.assertIn("http%3A%2F%2Flocalhost%3A8080%2Fcallback", login_url)
         
         # Verify state was stored
-        stored_state = oauth._session_manager.storage_manager.get("user:state")
-        self.assertIsNotNone(stored_state)
-        self.assertEqual(stored_state["value"], "mocked-state-123")
+        from kinde_sdk.auth.oauth import pending_login_key
+        pending = oauth._session_manager.storage_manager.get(pending_login_key("mocked-state-123"))
+        self.assertIsNotNone(pending)
+        self.assertEqual(pending["state"], "mocked-state-123")
     
     def test_oauth_is_authenticated_with_null_framework(self):
         """Test OAuth is_authenticated method with null framework."""

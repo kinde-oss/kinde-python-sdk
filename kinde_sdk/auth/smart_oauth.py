@@ -7,7 +7,7 @@ import asyncio
 import warnings
 from typing import Dict, Any, List, Optional, Union
 from .base_oauth import BaseOAuth
-from .oauth import OAuth
+from .oauth import NOT_GIVEN, OAuth
 from .async_oauth import AsyncOAuth
 
 class SmartOAuth(BaseOAuth):
@@ -32,13 +32,20 @@ class SmartOAuth(BaseOAuth):
         except RuntimeError:
             return False
     
-    def _warn_async_context(self, method_name: str):
+    def _warn_async_context(self, method_name: str, async_method: Optional[str] = None, arguments: str = ""):
         """Warn when using sync method in async context."""
         if not self._context_warning_shown:
+            if async_method:
+                advice = f"Consider using '{async_method}' for better performance."
+            else:
+                advice = (
+                    "It can block the event loop; consider running it in a worker thread, "
+                    f"for example with 'await asyncio.to_thread(oauth.{method_name}{arguments})'."
+                )
             warnings.warn(
-                f"Using sync method '{method_name}' in async context. "
-                f"Consider using '{method_name}_async' for better performance.",
-                DeprecationWarning,
+                f"Using sync method '{method_name}' in async context. {advice}",
+                # Shown by default, unlike DeprecationWarning, and nothing here is deprecated
+                RuntimeWarning,
                 stacklevel=3
             )
             self._context_warning_shown = True
@@ -52,7 +59,7 @@ class SmartOAuth(BaseOAuth):
     def get_user_info(self) -> Dict[str, Any]:
         """Get user information synchronously."""
         if self._is_async_context():
-            self._warn_async_context("get_user_info")
+            self._warn_async_context("get_user_info", "get_user_info_async")
         return self._sync_oauth.get_user_info()
     
     async def get_user_info_async(self) -> Dict[str, Any]:
@@ -62,7 +69,7 @@ class SmartOAuth(BaseOAuth):
     def get_tokens(self, user_id: str) -> Dict[str, Any]:
         """Get tokens for a user."""
         if self._is_async_context():
-            self._warn_async_context("get_tokens")
+            self._warn_async_context("get_tokens", arguments=", user_id")
         return self._sync_oauth.get_tokens(user_id)
     
     async def generate_auth_url(
@@ -97,13 +104,15 @@ class SmartOAuth(BaseOAuth):
         state: Optional[str] = None,
         error: Optional[str] = None,
         error_description: Optional[str] = None,
+        expected_state: Optional[str] = NOT_GIVEN,
     ) -> Dict[str, Any]:
         """Handle OAuth redirect."""
+        options = {}
         if error:
-            return await self._async_oauth.handle_redirect(
-                code, user_id, state, error=error, error_description=error_description
-            )
-        return await self._async_oauth.handle_redirect(code, user_id, state)
+            options.update(error=error, error_description=error_description)
+        if expected_state is not NOT_GIVEN:
+            options["expected_state"] = expected_state
+        return await self._async_oauth.handle_redirect(code, user_id, state, **options)
 
     async def step_up(
         self,

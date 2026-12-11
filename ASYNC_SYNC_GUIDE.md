@@ -237,9 +237,10 @@ All existing code continues to work:
    - Use async client in async context
    - Use SmartOAuth for mixed contexts
 
-2. **"DeprecationWarning: Using sync method in async context"**
-   - Use the `_async` version of the method
-   - Or switch to `AsyncOAuth` client
+2. **"RuntimeWarning: Using sync method in async context"**
+   - For `get_user_info()`, use `get_user_info_async()`
+   - For other sync methods, run the call in a worker thread, for example
+     `await asyncio.to_thread(oauth.is_authenticated)`
 
 3. **"AttributeError: 'OAuth' object has no attribute 'get_user_info_async'"**
    - Use `AsyncOAuth` or `SmartOAuth` for async methods
